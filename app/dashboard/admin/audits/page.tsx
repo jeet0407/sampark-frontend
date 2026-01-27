@@ -1,0 +1,250 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/api';
+
+type AuditLog = {
+  id: string;
+  action: string;
+  meta: Record<string, unknown> | null;
+  createdAt: string;
+  documentId: string | null;
+  userId: string;
+  user: {
+    id: string;
+    name: string;
+    role: string;
+  };
+  document: {
+    id: string;
+    title: string;
+  } | null;
+};
+
+const ACTION_COLORS: Record<string, string> = {
+  CREATED: 'bg-blue-100 text-blue-700 border-blue-300',
+  SUBMITTED: 'bg-purple-100 text-purple-700 border-purple-300',
+  APPROVED: 'bg-green-100 text-green-700 border-green-300',
+  REJECTED: 'bg-red-100 text-red-700 border-red-300',
+  SKIPPED_ON_LEAVE: 'bg-yellow-100 text-yellow-700 border-yellow-300',
+  FILLED_FINANCIAL_TABLE: 'bg-indigo-100 text-indigo-700 border-indigo-300',
+};
+
+const ACTION_ICONS: Record<string, string> = {
+  CREATED: '➕',
+  SUBMITTED: '📤',
+  APPROVED: '✅',
+  REJECTED: '❌',
+  SKIPPED_ON_LEAVE: '🏖️',
+  FILLED_FINANCIAL_TABLE: '💰',
+};
+
+const ROLE_BADGES: Record<string, string> = {
+  SUPER_ADMIN: 'bg-purple-100 text-purple-700 border-purple-300',
+  FACULTY: 'bg-teal-100 text-teal-700 border-teal-300',
+  STUDENT_HEAD: 'bg-orange-100 text-orange-700 border-orange-300',
+};
+
+export default function AuditsPage() {
+  const limit = 10;
+  const [offset, setOffset] = useState(0);
+
+  const auditsQuery = useQuery({
+    queryKey: ['admin-audits', limit, offset],
+    queryFn: () =>
+      apiFetch<AuditLog[]>(`/admin/audits?limit=${limit}&offset=${offset}`),
+  });
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return new Intl.DateTimeFormat('en-IN', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).format(date);
+  };
+
+  const formatMeta = (meta: Record<string, unknown> | null) => {
+    if (!meta) return null;
+    
+    return Object.entries(meta).map(([key, value]) => (
+      <div key={key} className="flex gap-2 text-xs">
+        <span className="font-medium text-gray-600">{key}:</span>
+        <span className="text-gray-800">
+          {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+        </span>
+      </div>
+    ));
+  };
+
+  const handlePrevious = () => {
+    if (offset > 0) {
+      setOffset(Math.max(0, offset - limit));
+    }
+  };
+
+  const handleNext = () => {
+    if (auditsQuery.data && auditsQuery.data.length === limit) {
+      setOffset(offset + limit);
+    }
+  };
+
+  return (
+    <div className="p-6">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Audit Logs</h1>
+          <p className="text-gray-600">
+            View all system activities and changes made by users
+          </p>
+        </div>
+
+        {/* Audit Logs List */}
+        <div className="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden">
+          <div className="px-6 py-4 bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200">
+            <h2 className="text-lg font-semibold text-gray-800">Activity Log</h2>
+          </div>
+
+          <div className="p-6">
+            {auditsQuery.isLoading && (
+              <div className="flex items-center justify-center py-12">
+                <svg
+                  className="animate-spin h-8 w-8 text-blue-600"
+                  viewBox="0 0 24 24"
+                >
+                  <circle
+                    className="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    strokeWidth="4"
+                    fill="none"
+                  />
+                  <path
+                    className="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                  />
+                </svg>
+              </div>
+            )}
+
+            {auditsQuery.isError && (
+              <div className="text-center py-12">
+                <p className="text-red-600 font-medium">
+                  ❌ Failed to load audit logs
+                </p>
+              </div>
+            )}
+
+            {auditsQuery.data && auditsQuery.data.length === 0 && (
+              <div className="text-center py-12">
+                <div className="text-6xl mb-4">📋</div>
+                <p className="text-gray-500 text-lg">No audit logs found</p>
+                <p className="text-gray-400 text-sm mt-1">
+                  Activity logs will appear here
+                </p>
+              </div>
+            )}
+
+            {auditsQuery.data && auditsQuery.data.length > 0 && (
+              <>
+                <div className="space-y-3">
+                  {auditsQuery.data.map((log) => (
+                    <div
+                      key={log.id}
+                      className="p-4 border border-gray-200 rounded-lg hover:shadow-md hover:border-blue-300 transition-all duration-200 bg-gradient-to-r from-white to-gray-50"
+                    >
+                      <div className="flex items-start justify-between gap-4 mb-3">
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <span
+                            className={`px-3 py-1 text-xs font-semibold rounded-full border ${
+                              ACTION_COLORS[log.action] ||
+                              'bg-gray-100 text-gray-700 border-gray-300'
+                            }`}
+                          >
+                            {ACTION_ICONS[log.action] || '📝'} {log.action}
+                          </span>
+                          <span
+                            className={`px-3 py-1 text-xs font-semibold rounded-full border ${
+                              ROLE_BADGES[log.user.role] ||
+                              'bg-gray-100 text-gray-700 border-gray-300'
+                            }`}
+                          >
+                            {log.user.role}
+                          </span>
+                        </div>
+                        <span className="text-xs text-gray-500 whitespace-nowrap">
+                          🕒 {formatDate(log.createdAt)}
+                        </span>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium text-gray-700">
+                            👤 User:
+                          </span>
+                          <span className="text-sm text-gray-900">
+                            {log.user.name}
+                          </span>
+                        </div>
+
+                        {log.document && (
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-gray-700">
+                              📄 Document:
+                            </span>
+                            <span className="text-sm text-gray-900">
+                              {log.document.title}
+                            </span>
+                          </div>
+                        )}
+
+                        {log.meta && (
+                          <div className="mt-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            <div className="text-xs font-semibold text-gray-700 mb-2">
+                              📊 Additional Details:
+                            </div>
+                            <div className="space-y-1">{formatMeta(log.meta)}</div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Pagination at bottom */}
+                <div className="mt-6 flex items-center justify-center gap-3 pt-4 border-t border-gray-200">
+                  <button
+                    onClick={handlePrevious}
+                    disabled={offset === 0}
+                    className="px-5 py-2.5 bg-blue-600 text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-blue-700 active:scale-95 transition-all shadow-sm"
+                  >
+                    ← Previous
+                  </button>
+                  <span className="text-sm text-gray-600 px-3 font-medium">
+                    Page {Math.floor(offset / limit) + 1}
+                  </span>
+                  <button
+                    onClick={handleNext}
+                    disabled={
+                      !auditsQuery.data || auditsQuery.data.length < limit
+                    }
+                    className="px-5 py-2.5 bg-blue-600 text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-blue-700 active:scale-95 transition-all shadow-sm"
+                  >
+                    Next →
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

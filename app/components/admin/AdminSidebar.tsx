@@ -15,7 +15,7 @@ export default function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 bg-white border-r p-6 text-black">
+    <aside className="w-64 bg-white border-r p-6 text-black h-screen overflow-y-auto sticky top-0">
       <h2 className="text-xl font-bold mb-6">Super Admin</h2>
 
       <nav className="space-y-2">

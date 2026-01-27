@@ -8,9 +8,9 @@ export default function AdminLayout({
 }) {
   return (
     <ProtectedAdmin>
-      <div className="flex min-h-screen">
+      <div className="flex h-screen overflow-hidden">
         <AdminSidebar />
-        <main className="flex-1 bg-gray-50 p-6">
+        <main className="flex-1 bg-gray-50 overflow-y-auto">
           {children}
         </main>
       </div>
