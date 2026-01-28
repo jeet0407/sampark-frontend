@@ -23,21 +23,43 @@ type AuditLog = {
 };
 
 const ACTION_COLORS: Record<string, string> = {
+  // Document lifecycle
   CREATED: 'bg-blue-100 text-blue-700 border-blue-300',
   SUBMITTED: 'bg-purple-100 text-purple-700 border-purple-300',
   APPROVED: 'bg-green-100 text-green-700 border-green-300',
   REJECTED: 'bg-red-100 text-red-700 border-red-300',
   SKIPPED_ON_LEAVE: 'bg-yellow-100 text-yellow-700 border-yellow-300',
   FILLED_FINANCIAL_TABLE: 'bg-indigo-100 text-indigo-700 border-indigo-300',
+  // Club lifecycle
+  CLUB_CREATED: 'bg-blue-100 text-blue-700 border-blue-300',
+  CLUB_ACTIVATED: 'bg-green-100 text-green-700 border-green-300',
+  CLUB_DEACTIVATED: 'bg-red-100 text-red-700 border-red-300',
+  CLUB_UPDATED: 'bg-orange-100 text-orange-700 border-orange-300',
+  // Faculty lifecycle
+  FACULTY_CREATED: 'bg-blue-100 text-blue-700 border-blue-300',
+  FACULTY_ACTIVATED: 'bg-green-100 text-green-700 border-green-300',
+  FACULTY_DEACTIVATED: 'bg-red-100 text-red-700 border-red-300',
+  FACULTY_UPDATED: 'bg-orange-100 text-orange-700 border-orange-300',
 };
 
 const ACTION_ICONS: Record<string, string> = {
+  // Document lifecycle
   CREATED: '➕',
   SUBMITTED: '📤',
   APPROVED: '✅',
   REJECTED: '❌',
   SKIPPED_ON_LEAVE: '🏖️',
   FILLED_FINANCIAL_TABLE: '💰',
+  // Club lifecycle
+  CLUB_CREATED: '🏢',
+  CLUB_ACTIVATED: '✅',
+  CLUB_DEACTIVATED: '❌',
+  CLUB_UPDATED: '📝',
+  // Faculty lifecycle
+  FACULTY_CREATED: '👨‍🏫',
+  FACULTY_ACTIVATED: '✅',
+  FACULTY_DEACTIVATED: '❌',
+  FACULTY_UPDATED: '📝',
 };
 
 const ROLE_BADGES: Record<string, string> = {

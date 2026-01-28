@@ -24,17 +24,19 @@ export default function LoginClient() {
       }),
     onSuccess: async () => {
         try {
-            const me = await apiFetch<{ role: UserRole }>('/auth/me');
+            const me = await apiFetch<{ role: UserRole; id: string }>('/auth/me');
 
             if (me.role === 'SUPER_ADMIN') {
-            window.location.href = '/dashboard/admin';
+              window.location.href = '/dashboard/admin';
             } else if (me.role === 'FACULTY') {
-            window.location.href = '/dashboard/faculty';
+              window.location.href = '/dashboard/faculty';
+            } else if (me.role === 'STUDENT_HEAD') {
+              window.location.href = '/dashboard/student';
             } else {
-            window.location.href = '/dashboard/student';
+              window.location.href = '/login';
             }
-        } catch {
-            // fallback safety
+        } catch (error) {
+            console.error('Failed to fetch user info:', error);
             window.location.href = '/login';
         }
     },

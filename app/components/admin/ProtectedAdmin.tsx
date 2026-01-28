@@ -20,7 +20,8 @@ export default function ProtectedAdmin({
           window.location.href = '/dashboard';
         }
       })
-      .catch(() => {
+      .catch((error) => {
+        console.error('Failed to verify admin access:', error);
         window.location.href = '/login';
       })
       .finally(() => setLoading(false));
