@@ -54,6 +54,7 @@ export default function ClubsPage() {
       setProcessingClubId(clubId);
     },
     onSuccess: () => {
+      setOffset(0); // jump to first page
       qc.invalidateQueries({ queryKey: ['admin-clubs'] });
     },
     onSettled: () => {
