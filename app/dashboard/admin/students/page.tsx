@@ -1,8 +1,8 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 type StudentHead = {
   id: string;
@@ -17,24 +17,49 @@ type StudentHead = {
   } | null;
 };
 
+const LIMIT = 10;
+const STALE_TIME = 1000 * 60 * 5; // 5 minutes
+const GC_TIME = 1000 * 60 * 10;   // 10 minutes
+
 export default function StudentHeadsPage() {
-  const limit = 10;
+  const qc = useQueryClient();
   const [offset, setOffset] = useState(0);
 
+  // ============ QUERY ============
+
   const studentHeadsQuery = useQuery({
-    queryKey: ['admin-student-heads', limit, offset],
-    queryFn: () => apiFetch<StudentHead[]>(`/admin/student-heads?limit=${limit}&offset=${offset}`),
+    queryKey: ['admin-student-heads', LIMIT, offset],
+    queryFn: ({ signal }) =>
+      apiFetch<StudentHead[]>(`/admin/student-heads?limit=${LIMIT}&offset=${offset}`, { signal }),
+    staleTime: STALE_TIME,
+    gcTime: GC_TIME,
+    placeholderData: (previousData) => previousData,
+    refetchOnWindowFocus: false,
   });
+
+  // Prefetch next page
+  useEffect(() => {
+    if (studentHeadsQuery.data?.length === LIMIT) {
+      qc.prefetchQuery({
+        queryKey: ['admin-student-heads', LIMIT, offset + LIMIT],
+        queryFn: ({ signal }) =>
+          apiFetch<StudentHead[]>(`/admin/student-heads?limit=${LIMIT}&offset=${offset + LIMIT}`, { signal }),
+        staleTime: STALE_TIME,
+      });
+    }
+  }, [studentHeadsQuery.data, offset, qc]);
+
+  // ============ HANDLERS ============
 
   const handlePrevious = () => {
     if (offset > 0) {
-      setOffset((prev) => Math.max(0, prev - limit));
+      setOffset((prev) => Math.max(0, prev - LIMIT));
     }
   };
 
   const handleNext = () => {
-    if (studentHeadsQuery.data && studentHeadsQuery.data.length === limit) {
-      setOffset((prev) => prev + limit);
+    if (studentHeadsQuery.data && studentHeadsQuery.data.length === LIMIT) {
+      setOffset((prev) => prev + LIMIT);
     }
   };
 
@@ -45,6 +70,14 @@ export default function StudentHeadsPage() {
       day: 'numeric',
     }).format(new Date(dateString));
   };
+
+  // ============ DERIVED STATE ============
+
+  const isPageLoading = studentHeadsQuery.isLoading;
+  const isPageFetching = studentHeadsQuery.isFetching && !studentHeadsQuery.isLoading;
+  const currentPage = Math.floor(offset / LIMIT) + 1;
+  const hasNextPage = studentHeadsQuery.data?.length === LIMIT;
+  const hasPrevPage = offset > 0;
 
   return (
     <div className="p-6">
@@ -59,14 +92,34 @@ export default function StudentHeadsPage() {
         </div>
 
         <div className="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden">
-          <div className="px-6 py-4 bg-linear-to-r from-gray-50 to-gray-100 border-b border-gray-200">
+          <div className="px-6 py-4 bg-linear-to-r from-gray-50 to-gray-100 border-b border-gray-200 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-gray-800">
               All Student Heads
             </h2>
+            <div className="flex items-center gap-3">
+              {/* Background fetch indicator */}
+              {isPageFetching && (
+                <div className="flex items-center gap-2 text-sm text-gray-500">
+                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                  Refreshing...
+                </div>
+              )}
+              {/* Manual refresh button */}
+              <button
+                onClick={() => studentHeadsQuery.refetch()}
+                disabled={studentHeadsQuery.isFetching}
+                className="px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                ↻ Refresh
+              </button>
+            </div>
           </div>
 
           <div className="p-6">
-            {studentHeadsQuery.isLoading && (
+            {isPageLoading && (
               <div className="flex items-center justify-center py-12">
                 <svg className="animate-spin h-8 w-8 text-blue-600" viewBox="0 0 24 24">
                   <circle
@@ -89,19 +142,37 @@ export default function StudentHeadsPage() {
 
             {studentHeadsQuery.isError && (
               <div className="text-center py-12">
-                <p className="text-red-600 font-medium">
+                <p className="text-red-600 font-medium mb-4">
                   ❌ Failed to load student heads
                 </p>
+                <button
+                  onClick={() => studentHeadsQuery.refetch()}
+                  className="px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors"
+                >
+                  Try Again
+                </button>
               </div>
             )}
 
-            {studentHeadsQuery.data && studentHeadsQuery.data.length === 0 && (
+            {studentHeadsQuery.data && studentHeadsQuery.data.length === 0 && offset === 0 && (
               <div className="text-center py-12">
                 <div className="text-6xl mb-4">👨‍🎓</div>
                 <p className="text-gray-500 text-lg">No student heads yet</p>
                 <p className="text-gray-400 text-sm mt-1">
                   Student heads will appear here when clubs are created
                 </p>
+              </div>
+            )}
+
+            {studentHeadsQuery.data && studentHeadsQuery.data.length === 0 && offset > 0 && (
+              <div className="text-center py-12">
+                <p className="text-gray-500 text-lg">No more student heads</p>
+                <button
+                  onClick={() => setOffset(0)}
+                  className="mt-4 px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors"
+                >
+                  Go to first page
+                </button>
               </div>
             )}
 
@@ -117,7 +188,7 @@ export default function StudentHeadsPage() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-3 mb-2 flex-wrap">
                             <h3 className="font-semibold text-gray-900 text-lg truncate">
-                              {studentHead.name}
+                              {studentHead.name} - Student Head
                             </h3>
                             <span
                               className={`px-3 py-1 text-xs font-semibold rounded-full whitespace-nowrap ${
@@ -172,17 +243,17 @@ export default function StudentHeadsPage() {
                 <div className="mt-6 flex items-center justify-center gap-3 pt-4 border-t border-gray-200">
                   <button
                     onClick={handlePrevious}
-                    disabled={offset === 0}
+                    disabled={!hasPrevPage || studentHeadsQuery.isFetching}
                     className="px-5 py-2.5 bg-blue-600 text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-blue-700 active:scale-95 transition-all shadow-sm"
                   >
                     ← Previous
                   </button>
                   <span className="text-sm text-gray-600 px-3 font-medium">
-                    Page {Math.floor(offset / limit) + 1}
+                    Page {currentPage}
                   </span>
                   <button
                     onClick={handleNext}
-                    disabled={!studentHeadsQuery.data || studentHeadsQuery.data.length < limit}
+                    disabled={!hasNextPage || studentHeadsQuery.isFetching}
                     className="px-5 py-2.5 bg-blue-600 text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-blue-700 active:scale-95 transition-all shadow-sm"
                   >
                     Next →

@@ -1,5 +1,5 @@
-import AdminSidebar from "@/app/components/admin/AdminSidebar";
-import ProtectedAdmin from "@/app/components/admin/ProtectedAdmin";
+import AdminSidebar from '@/app/components/admin/AdminSidebar';
+import ProtectedRoute from '@/app/components/ProtectedRoute';
 
 export default function AdminLayout({
   children,
@@ -7,13 +7,11 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ProtectedAdmin>
+    <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
       <div className="flex h-screen overflow-hidden">
         <AdminSidebar />
-        <main className="flex-1 bg-gray-50 overflow-y-auto">
-          {children}
-        </main>
+        <main className="flex-1 bg-gray-50 overflow-y-auto">{children}</main>
       </div>
-    </ProtectedAdmin>
+    </ProtectedRoute>
   );
 }
