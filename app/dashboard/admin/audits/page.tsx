@@ -44,6 +44,9 @@ const ACTION_COLORS: Record<string, string> = {
   FACULTY_ACTIVATED: 'bg-green-100 text-green-700 border-green-300',
   FACULTY_DEACTIVATED: 'bg-red-100 text-red-700 border-red-300',
   FACULTY_UPDATED: 'bg-orange-100 text-orange-700 border-orange-300',
+    // Auth / Security
+  PASSWORD_RESET_REQUESTED: 'bg-amber-100 text-amber-700 border-amber-300',
+  PASSWORD_RESET_COMPLETED: 'bg-teal-100 text-teal-700 border-teal-300',
 };
 
 const ACTION_ICONS: Record<string, string> = {
@@ -64,6 +67,9 @@ const ACTION_ICONS: Record<string, string> = {
   FACULTY_ACTIVATED: '✅',
   FACULTY_DEACTIVATED: '❌',
   FACULTY_UPDATED: '📝',
+    // Auth / Security
+  PASSWORD_RESET_REQUESTED: '🔑',
+  PASSWORD_RESET_COMPLETED: '🔒',
 };
 
 const ROLE_BADGES: Record<string, string> = {

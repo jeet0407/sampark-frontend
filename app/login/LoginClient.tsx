@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { getMe, type MeResponse } from '@/lib/auth';
 import { useAuth } from '@/hooks/useAuth';
+import Link from 'next/link';
 
 type LoginType = 'FACULTY' | 'STUDENT_HEAD';
 
@@ -182,6 +183,16 @@ export default function LoginClient() {
                   </p>
                 </div>
               )}
+
+                <div className="text-center pt-2">
+                  <Link 
+                    href="/forgot-password" 
+                    className="text-sm text-gray-500 hover:text-blue-600 transition-colors"
+                  >
+                    Forgot your password?
+                  </Link>
+                </div>
+
             </form>
           )}
         </div>

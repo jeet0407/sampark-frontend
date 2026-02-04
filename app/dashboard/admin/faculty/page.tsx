@@ -14,26 +14,23 @@ type Faculty = {
 };
 
 const LIMIT = 10;
-const STALE_TIME = 1000 * 60 * 5; // 5 minutes
-const GC_TIME = 1000 * 60 * 10;   // 10 minutes
+const STALE_TIME = 1000 * 60 * 5;
+const GC_TIME = 1000 * 60 * 10;
 
 export default function FacultyPage() {
   const qc = useQueryClient();
   const [offset, setOffset] = useState(0);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<{
     name?: string;
     email?: string;
-    password?: string;
   }>({});
 
-  // Clear success message after 3 seconds
   useEffect(() => {
     if (successMessage) {
-      const timer = setTimeout(() => setSuccessMessage(null), 3000);
+      const timer = setTimeout(() => setSuccessMessage(null), 5000);
       return () => clearTimeout(timer);
     }
   }, [successMessage]);
@@ -50,7 +47,6 @@ export default function FacultyPage() {
     refetchOnWindowFocus: false,
   });
 
-  // Prefetch next page
   useEffect(() => {
     if (facultyQuery.data?.length === LIMIT) {
       qc.prefetchQuery({
@@ -65,7 +61,7 @@ export default function FacultyPage() {
   // ============ MUTATIONS ============
 
   const createFaculty = useMutation({
-    mutationFn: (data: { name: string; email: string; password: string }) =>
+    mutationFn: (data: { name: string; email: string }) =>
       apiFetch<Faculty>('/admin/faculty', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -73,10 +69,11 @@ export default function FacultyPage() {
     onSuccess: (newFaculty) => {
       setName('');
       setEmail('');
-      setPassword('');
       setErrors({});
-      setSuccessMessage(`Faculty "${newFaculty.name}" created successfully!`);
-      setOffset(0); // Go to first page to see new faculty
+      setSuccessMessage(
+        `Faculty "${newFaculty.name}" created successfully! A welcome email with password setup link has been sent to ${newFaculty.email}.`
+      );
+      setOffset(0);
       qc.invalidateQueries({ queryKey: ['admin-faculty'] });
     },
   });
@@ -93,33 +90,21 @@ export default function FacultyPage() {
         `/admin/faculty/${facultyId}/${isActive ? 'deactivate' : 'activate'}`,
         { method: 'PATCH' }
       ),
-
-    // Optimistic update
     onMutate: async ({ facultyId, isActive }) => {
-      // Cancel outgoing refetches
       await qc.cancelQueries({ queryKey: ['admin-faculty', LIMIT, offset] });
-
-      // Snapshot previous value
       const previousFaculty = qc.getQueryData<Faculty[]>(['admin-faculty', LIMIT, offset]);
-
-      // Optimistically update
       qc.setQueryData<Faculty[]>(['admin-faculty', LIMIT, offset], (old) =>
         old?.map((faculty) =>
           faculty.id === facultyId ? { ...faculty, isActive: !isActive } : faculty
         )
       );
-
       return { previousFaculty };
     },
-
-    // Rollback on error
     onError: (_err, _variables, context) => {
       if (context?.previousFaculty) {
         qc.setQueryData(['admin-faculty', LIMIT, offset], context.previousFaculty);
       }
     },
-
-    // Always refetch after mutation
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['admin-faculty'] });
     },
@@ -141,15 +126,9 @@ export default function FacultyPage() {
       newErrors.email = 'Please enter a valid email address';
     }
 
-    if (!password) {
-      newErrors.password = 'Password is required';
-    } else if (password.length < 8) {
-      newErrors.password = 'Password must be at least 8 characters';
-    }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [name, email, password]);
+  }, [name, email]);
 
   const handleCreateFaculty = () => {
     if (!validateForm()) {
@@ -157,11 +136,11 @@ export default function FacultyPage() {
     }
 
     const confirmed = window.confirm(
-      `Are you sure you want to create this faculty account?\n\nName: ${name}\nEmail: ${email}`
+      `Are you sure you want to create this faculty account?\n\nName: ${name}\nEmail: ${email}\n\nA welcome email will be sent to this address with instructions to set up their password.`
     );
 
     if (confirmed) {
-      createFaculty.mutate({ name, email, password });
+      createFaculty.mutate({ name, email });
     }
   };
 
@@ -215,16 +194,16 @@ export default function FacultyPage() {
             Faculty Management
           </h1>
           <p className="text-gray-600">
-            Create and manage faculty accounts with document approval privileges
+            Create and manage faculty accounts. Each faculty will receive a welcome email with instructions to set up their password.
           </p>
         </div>
 
         {/* Success Message */}
         {successMessage && (
-          <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg animate-in fade-in duration-300">
-            <p className="text-sm text-green-700 font-medium flex items-center gap-2">
+          <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+            <p className="text-sm text-green-700 font-medium flex items-start gap-2">
               <span className="text-lg">✅</span>
-              {successMessage}
+              <span>{successMessage}</span>
             </p>
           </div>
         )}
@@ -264,7 +243,7 @@ export default function FacultyPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                  Faculty Email (Login)
+                  Faculty Email
                 </label>
                 <input
                   type="email"
@@ -290,31 +269,15 @@ export default function FacultyPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-black mb-1.5">
-                Password
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (errors.password)
-                    setErrors({ ...errors, password: undefined });
-                }}
-                placeholder="Minimum 8 characters"
-                disabled={createFaculty.isPending}
-                className={`w-full text-black px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all disabled:bg-gray-100 disabled:cursor-not-allowed ${
-                  errors.password
-                    ? 'border-red-500 bg-red-50'
-                    : 'border-gray-300 bg-white'
-                }`}
-              />
-              {errors.password && (
-                <p className="text-red-600 text-sm mt-1.5 flex items-center gap-1">
-                  <span>⚠</span> {errors.password}
-                </p>
-              )}
+            {/* Info box about email */}
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <p className="text-sm text-blue-700 flex items-start gap-2">
+                <span className="text-lg">📧</span>
+                <span>
+                  A welcome email will be sent to the faculty email address with a link to set up their password.
+                  The link expires in 24 hours.
+                </span>
+              </p>
             </div>
 
             <button
@@ -361,12 +324,11 @@ export default function FacultyPage() {
 
         {/* Faculty List */}
         <div className="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden">
-          <div className="px-6 py-4 bg-linear-to-r from-gray-50 to-gray-100 border-b border-gray-200 flex items-center justify-between">
+          <div className="px-6 py-4 bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-gray-800">
               All Faculty Members
             </h2>
             <div className="flex items-center gap-3">
-              {/* Background fetch indicator */}
               {isPageFetching && (
                 <div className="flex items-center gap-2 text-sm text-gray-500">
                   <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
@@ -376,7 +338,6 @@ export default function FacultyPage() {
                   Refreshing...
                 </div>
               )}
-              {/* Manual refresh button */}
               <button
                 onClick={() => facultyQuery.refetch()}
                 disabled={facultyQuery.isFetching}
@@ -465,7 +426,7 @@ export default function FacultyPage() {
                       >
                         <div className="flex items-center justify-between gap-4">
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-3 mb-2">
+                            <div className="flex items-center gap-3 mb-2 flex-wrap">
                               <h3 className="font-semibold text-gray-900 text-lg truncate">
                                 {faculty.name}
                               </h3>
