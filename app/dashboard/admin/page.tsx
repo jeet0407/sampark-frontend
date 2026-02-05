@@ -15,11 +15,6 @@ export default function AdminHome() {
           Super Admin Dashboard
         </h1>
         <div className="flex items-center gap-4">
-          {user && (
-            <span className="text-sm text-black">
-              Welcome, {user.name || user.email}
-            </span>
-          )}
           <button
             onClick={logout}
             className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"

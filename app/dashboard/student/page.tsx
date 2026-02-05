@@ -1,0 +1,327 @@
+'use client';
+
+import { useAuth } from '@/hooks/useAuth';
+import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/api';
+import Link from 'next/link';
+
+type DashboardStats = {
+  documents: {
+    draft: number;
+    inProgress: number;
+    approved: number;
+    rejected: number;
+    total: number;
+  };
+  budget: {
+    sponsor: number;
+    allocated: number;
+    spent: number;
+    available: number;
+  };
+};
+
+type Document = {
+  id: string;
+  title: string;
+  status: 'DRAFT' | 'IN_PROGRESS' | 'APPROVED' | 'REJECTED';
+  currentStep: number;
+  pdfUrl: string;
+  createdAt: string;
+  updatedAt: string;
+  steps: {
+    id: string;
+    stepOrder: number;
+    status: string;
+    feedback: string | null;
+    actedAt: string | null;
+    faculty: {
+      id: string;
+      name: string;
+    };
+  }[];
+};
+
+type Profile = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  createdAt: string;
+  club: {
+    id: string;
+    name: string;
+    email: string;
+    isActive: boolean;
+  } | null;
+};
+
+export default function StudentDashboard() {
+  const { user, logout } = useAuth({
+    required: true,
+    allowedRoles: ['STUDENT_HEAD'],
+  });
+
+  // Fetch profile to get name and club info
+  const { data: profile } = useQuery({
+    queryKey: ['student', 'profile'],
+    queryFn: () => apiFetch<Profile>('/student/profile'),
+    enabled: !!user,
+  });
+
+  const { data: stats, isLoading: statsLoading } = useQuery({
+    queryKey: ['student', 'stats'],
+    queryFn: () => apiFetch<DashboardStats>('/student/dashboard/stats'),
+  });
+
+  const { data: documents, isLoading: docsLoading } = useQuery({
+    queryKey: ['student', 'documents'],
+    queryFn: () => apiFetch<Document[]>('/student/documents'),
+  });
+
+  // Use profile name, fallback to user email
+  const clubName = profile?.club?.name || 'Your Club';
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white shadow-sm border-b">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center py-4">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900">
+                {clubName} Club
+              </h1>
+            </div>
+            <div className="flex items-center gap-4">
+              <Link
+                href="/dashboard/student/profile"
+                className="px-4 py-2 text-gray-600 hover:text-gray-900 transition-colors"
+              >
+                Profile
+              </Link>
+              <button
+                onClick={logout}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Budget Overview */}
+        <div className="bg-linear-to-r from-blue-600 to-indigo-600 rounded-xl p-6 text-white mb-8">
+          <h2 className="text-lg font-medium opacity-90">Available Budget</h2>
+          {statsLoading ? (
+            <div className="h-10 w-32 bg-white/20 rounded mt-2 animate-pulse"></div>
+          ) : (
+            <p className="text-4xl font-bold mt-2">
+              ₹{stats?.budget.available.toLocaleString() || 0}
+            </p>
+          )}
+          <div className="grid grid-cols-3 gap-4 mt-6">
+            <div>
+              <p className="text-sm opacity-75">Sponsor</p>
+              <p className="font-semibold">
+                ₹{stats?.budget.sponsor.toLocaleString() || 0}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm opacity-75">Allocated</p>
+              <p className="font-semibold">
+                ₹{stats?.budget.allocated.toLocaleString() || 0}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm opacity-75">Spent</p>
+              <p className="font-semibold">
+                ₹{stats?.budget.spent.toLocaleString() || 0}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Document Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+          <StatsCard
+            title="Total"
+            value={stats?.documents.total || 0}
+            color="gray"
+            loading={statsLoading}
+          />
+          <StatsCard
+            title="Draft"
+            value={stats?.documents.draft || 0}
+            color="gray"
+            loading={statsLoading}
+          />
+          <StatsCard
+            title="In Progress"
+            value={stats?.documents.inProgress || 0}
+            color="yellow"
+            loading={statsLoading}
+          />
+          <StatsCard
+            title="Approved"
+            value={stats?.documents.approved || 0}
+            color="green"
+            loading={statsLoading}
+          />
+          <StatsCard
+            title="Rejected"
+            value={stats?.documents.rejected || 0}
+            color="red"
+            loading={statsLoading}
+          />
+        </div>
+
+        {/* Recent Documents */}
+        <div className="bg-white rounded-xl shadow-sm border">
+          <div className="px-6 py-4 border-b flex justify-between items-center">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">
+                My Documents
+              </h2>
+              <p className="text-sm text-gray-500">
+                Track your document approvals
+              </p>
+            </div>
+            <Link
+              href="/dashboard/student/documents/new"
+              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+            >
+              + New Document
+            </Link>
+          </div>
+
+          {docsLoading ? (
+            <div className="p-8 text-center">
+              <div className="animate-spin h-8 w-8 border-4 border-blue-500 border-t-transparent rounded-full mx-auto"></div>
+              <p className="mt-2 text-gray-500">Loading...</p>
+            </div>
+          ) : documents && documents.length > 0 ? (
+            <div className="divide-y">
+              {documents.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="px-6 py-4 hover:bg-gray-50 transition-colors"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-medium text-gray-900">{doc.title}</h3>
+                      <p className="text-sm text-gray-500">
+                        Step {doc.currentStep} of {doc.steps.length}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-1">
+                        Created: {new Date(doc.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <StatusBadge status={doc.status} />
+                      <Link
+                        href={`/dashboard/student/documents/${doc.id}`}
+                        className="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors"
+                      >
+                        View
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* Progress Bar */}
+                  {doc.steps.length > 0 && (
+                    <div className="mt-3">
+                      <div className="flex gap-1">
+                        {doc.steps.map((step) => (
+                          <div
+                            key={step.id}
+                            className={`h-2 flex-1 rounded-full ${getStepColor(step.status)}`}
+                            title={`${step.faculty.name} - ${step.status}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="p-8 text-center">
+              <p className="text-gray-500">No documents yet</p>
+              <Link
+                href="/dashboard/student/documents/new"
+                className="inline-block mt-4 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                Create your first document
+              </Link>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function StatsCard({
+  title,
+  value,
+  color,
+  loading,
+}: {
+  title: string;
+  value: number;
+  color: 'gray' | 'yellow' | 'green' | 'red';
+  loading: boolean;
+}) {
+  const colorClasses = {
+    gray: 'bg-gray-50 border-gray-200 text-gray-700',
+    yellow: 'bg-yellow-50 border-yellow-200 text-yellow-700',
+    green: 'bg-green-50 border-green-200 text-green-700',
+    red: 'bg-red-50 border-red-200 text-red-700',
+  };
+
+  return (
+    <div className={`p-4 rounded-xl border ${colorClasses[color]}`}>
+      <p className="text-xs font-medium opacity-80">{title}</p>
+      {loading ? (
+        <div className="h-6 w-10 bg-current opacity-20 rounded mt-1 animate-pulse"></div>
+      ) : (
+        <p className="text-2xl font-bold mt-1">{value}</p>
+      )}
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const statusStyles = {
+    DRAFT: 'bg-gray-100 text-gray-700',
+    IN_PROGRESS: 'bg-yellow-100 text-yellow-700',
+    APPROVED: 'bg-green-100 text-green-700',
+    REJECTED: 'bg-red-100 text-red-700',
+  };
+
+  const style = statusStyles[status as keyof typeof statusStyles] || statusStyles.DRAFT;
+
+  return (
+    <span className={`px-3 py-1 text-xs font-medium rounded-full ${style}`}>
+      {status.replace('_', ' ')}
+    </span>
+  );
+}
+
+function getStepColor(status: string): string {
+  switch (status) {
+    case 'APPROVED':
+      return 'bg-green-500';
+    case 'REJECTED':
+      return 'bg-red-500';
+    case 'PENDING':
+      return 'bg-gray-200';
+    case 'SKIPPED_ON_LEAVE':
+      return 'bg-yellow-400';
+    default:
+      return 'bg-gray-200';
+  }
+}
