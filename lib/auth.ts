@@ -1,6 +1,13 @@
 import { apiFetch } from './api';
 
-export type UserRole = 'SUPER_ADMIN' | 'FACULTY' | 'STUDENT_HEAD';
+export type UserRole = 
+  | 'SUPER_ADMIN' 
+  | 'FACULTY' 
+  | 'STUDENT_HEAD' 
+  | 'OFFICE_CLERK' 
+  | 'CHAIRMAN_F_SW' 
+  | 'ASSOCIATE_DEAN_SW' 
+  | 'DEAN_SW';
 
 export type MeResponse = {
   id: string;

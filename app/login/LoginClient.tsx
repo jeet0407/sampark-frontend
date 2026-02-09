@@ -8,7 +8,7 @@ import { getMe, type MeResponse } from '@/lib/auth';
 import { useAuth } from '@/hooks/useAuth';
 import Link from 'next/link';
 
-type LoginType = 'FACULTY' | 'STUDENT_HEAD';
+type LoginType = 'FACULTY' | 'STUDENT_HEAD' | 'OFFICE';
 
 export default function LoginClient() {
   const router = useRouter();
@@ -89,7 +89,7 @@ export default function LoginClient() {
           {!loginType && (
             <div className="space-y-4">
               <p className="text-sm text-gray-600 text-center font-medium">Select your role</p>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <button
                   onClick={() => setLoginType('STUDENT_HEAD')}
                   className="px-6 py-4 bg-linear-to-r from-blue-500 to-blue-600 text-white font-semibold rounded-xl hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
@@ -102,6 +102,12 @@ export default function LoginClient() {
                 >
                   Faculty
                 </button>
+                <button
+                  onClick={() => setLoginType('OFFICE')}
+                  className="px-6 py-4 bg-linear-to-r from-purple-500 to-purple-600 text-white font-semibold rounded-xl hover:from-purple-600 hover:to-purple-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+                >
+                  Office Staff
+                </button>
               </div>
             </div>
           )}
@@ -110,7 +116,12 @@ export default function LoginClient() {
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="flex items-center justify-between mb-4">
                 <p className="text-sm font-medium text-gray-700">
-                  Login as {loginType === 'STUDENT_HEAD' ? 'Student Head' : 'Faculty'}
+                  Login as{' '}
+                  {loginType === 'STUDENT_HEAD'
+                    ? 'Student Head'
+                    : loginType === 'FACULTY'
+                    ? 'Faculty'
+                    : 'Office Staff'}
                 </p>
                 <button
                   type="button"
