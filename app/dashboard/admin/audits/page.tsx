@@ -22,9 +22,16 @@ type AuditLog = {
   } | null;
 };
 
+type AuditChange = {
+  field: string;
+  label: string;
+  old: number;
+  new: number;
+};
+
 const LIMIT = 10;
-const STALE_TIME = 1000 * 60 * 1; // 1 minutes (audits change more frequently)
-const GC_TIME = 1000 * 60 * 5;    // 5 minutes
+const STALE_TIME = 1000 * 60 * 1; // 1 minutes
+const GC_TIME = 1000 * 60 * 5; // 5 minutes
 
 const ACTION_COLORS: Record<string, string> = {
   // Document lifecycle
@@ -44,7 +51,7 @@ const ACTION_COLORS: Record<string, string> = {
   FACULTY_ACTIVATED: 'bg-green-100 text-green-700 border-green-300',
   FACULTY_DEACTIVATED: 'bg-red-100 text-red-700 border-red-300',
   FACULTY_UPDATED: 'bg-orange-100 text-orange-700 border-orange-300',
-    // Auth / Security
+  // Auth / Security
   PASSWORD_RESET_REQUESTED: 'bg-amber-100 text-amber-700 border-amber-300',
   PASSWORD_RESET_COMPLETED: 'bg-teal-100 text-teal-700 border-teal-300',
 };
@@ -67,7 +74,7 @@ const ACTION_ICONS: Record<string, string> = {
   FACULTY_ACTIVATED: '✅',
   FACULTY_DEACTIVATED: '❌',
   FACULTY_UPDATED: '📝',
-    // Auth / Security
+  // Auth / Security
   PASSWORD_RESET_REQUESTED: '🔑',
   PASSWORD_RESET_COMPLETED: '🔒',
 };
@@ -87,7 +94,9 @@ export default function AuditsPage() {
   const auditsQuery = useQuery({
     queryKey: ['admin-audits', LIMIT, offset],
     queryFn: ({ signal }) =>
-      apiFetch<AuditLog[]>(`/admin/audits?limit=${LIMIT}&offset=${offset}`, { signal }),
+      apiFetch<AuditLog[]>(`/admin/audits?limit=${LIMIT}&offset=${offset}`, {
+        signal,
+      }),
     staleTime: STALE_TIME,
     gcTime: GC_TIME,
     placeholderData: (previousData) => previousData,
@@ -100,7 +109,10 @@ export default function AuditsPage() {
       qc.prefetchQuery({
         queryKey: ['admin-audits', LIMIT, offset + LIMIT],
         queryFn: ({ signal }) =>
-          apiFetch<AuditLog[]>(`/admin/audits?limit=${LIMIT}&offset=${offset + LIMIT}`, { signal }),
+          apiFetch<AuditLog[]>(
+            `/admin/audits?limit=${LIMIT}&offset=${offset + LIMIT}`,
+            { signal },
+          ),
         staleTime: STALE_TIME,
       });
     }
@@ -135,6 +147,55 @@ export default function AuditsPage() {
   const formatMeta = useCallback((meta: Record<string, unknown> | null) => {
     if (!meta) return null;
 
+    // Special handling for budget updates
+    if (meta.updateType === 'BUDGET_ALLOCATION' && Array.isArray(meta.changes)) {
+      const changes = meta.changes as AuditChange[];
+      const entityName = String(meta.entityName || 'Club');
+      const isNewYear = Boolean(meta.isNewAcademicYear);
+
+      return (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-gray-800">
+              🏢 {entityName}
+            </span>
+            {isNewYear && (
+              <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs font-semibold rounded border border-purple-300">
+                🎓 New Academic Year
+              </span>
+            )}
+          </div>
+
+          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
+            {changes.map((change, index) => (
+              <div
+                key={index}
+                className="flex items-center justify-between text-sm py-1"
+              >
+                <span className="text-gray-700 font-medium">{change.label}:</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-gray-500 line-through">
+                    ₹{change.old.toLocaleString('en-IN')}
+                  </span>
+                  <span className="text-gray-400">→</span>
+                  <span className="font-bold text-gray-900">
+                    ₹{change.new.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {isNewYear && (
+            <p className="text-xs text-purple-600 italic bg-purple-50 px-2 py-1 rounded">
+              💡 Total spent reset for new academic year. Sponsor budget unchanged.
+            </p>
+          )}
+        </div>
+      );
+    }
+
+    // Default: show all fields as before
     return Object.entries(meta).map(([key, value]) => (
       <div key={key} className="flex gap-2 text-xs">
         <span className="font-medium text-gray-600">{key}:</span>
@@ -166,14 +227,31 @@ export default function AuditsPage() {
         {/* Audit Logs List */}
         <div className="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden">
           <div className="px-6 py-4 bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-800">Activity Log</h2>
+            <h2 className="text-lg font-semibold text-gray-800">
+              Activity Log
+            </h2>
             <div className="flex items-center gap-3">
               {/* Background fetch indicator */}
               {isPageFetching && (
                 <div className="flex items-center gap-2 text-sm text-gray-500">
-                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  <svg
+                    className="animate-spin h-4 w-4"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                      fill="none"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    />
                   </svg>
                   Refreshing...
                 </div>
@@ -228,27 +306,31 @@ export default function AuditsPage() {
               </div>
             )}
 
-            {auditsQuery.data && auditsQuery.data.length === 0 && offset === 0 && (
-              <div className="text-center py-12">
-                <div className="text-6xl mb-4">📋</div>
-                <p className="text-gray-500 text-lg">No audit logs found</p>
-                <p className="text-gray-400 text-sm mt-1">
-                  Activity logs will appear here
-                </p>
-              </div>
-            )}
+            {auditsQuery.data &&
+              auditsQuery.data.length === 0 &&
+              offset === 0 && (
+                <div className="text-center py-12">
+                  <div className="text-6xl mb-4">📋</div>
+                  <p className="text-gray-500 text-lg">No audit logs found</p>
+                  <p className="text-gray-400 text-sm mt-1">
+                    Activity logs will appear here
+                  </p>
+                </div>
+              )}
 
-            {auditsQuery.data && auditsQuery.data.length === 0 && offset > 0 && (
-              <div className="text-center py-12">
-                <p className="text-gray-500 text-lg">No more audit logs</p>
-                <button
-                  onClick={() => setOffset(0)}
-                  className="mt-4 px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors"
-                >
-                  Go to first page
-                </button>
-              </div>
-            )}
+            {auditsQuery.data &&
+              auditsQuery.data.length === 0 &&
+              offset > 0 && (
+                <div className="text-center py-12">
+                  <p className="text-gray-500 text-lg">No more audit logs</p>
+                  <button
+                    onClick={() => setOffset(0)}
+                    className="mt-4 px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors"
+                  >
+                    Go to first page
+                  </button>
+                </div>
+              )}
 
             {auditsQuery.data && auditsQuery.data.length > 0 && (
               <>
@@ -305,10 +387,7 @@ export default function AuditsPage() {
 
                         {log.meta && (
                           <div className="mt-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                            <div className="text-xs font-semibold text-gray-700 mb-2">
-                              📊 Additional Details:
-                            </div>
-                            <div className="space-y-1">{formatMeta(log.meta)}</div>
+                            {formatMeta(log.meta)}
                           </div>
                         )}
                       </div>
