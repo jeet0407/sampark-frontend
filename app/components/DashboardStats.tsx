@@ -125,38 +125,6 @@ export default function DashboardStats() {
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-gray-600">Total Spent</p>
-            <p className="text-2xl font-bold text-gray-900">
-              ₹{parseFloat(stats.budgets.totalSpent).toLocaleString('en-IN')}
-            </p>
-            <p className="text-xs text-gray-500 mt-1">
-              Remaining: ₹
-              {(
-                parseFloat(stats.budgets.totalAllocatedBudget) -
-                parseFloat(stats.budgets.totalSpent)
-              ).toLocaleString('en-IN')}
-            </p>
-          </div>
-          <div className="p-3 bg-orange-100 rounded-full">
-            <svg
-              className="w-8 h-8 text-orange-600"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
-              />
-            </svg>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

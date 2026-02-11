@@ -5,19 +5,27 @@ import DashboardStats from '@/app/components/DashboardStats';
 import ClubsTable from '@/app/components/ClubsTable';
 
 export default function ChairmanDashboard() {
-  const { user, logout } = useAuth({
+  const { user, logout, isLoading } = useAuth({
     required: true,
     allowedRoles: ['CHAIRMAN_F_SW'],
   });
 
-  if (!user) return null;
+  if (isLoading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
       <div className="flex justify-between items-center mb-6 px-4 py-3 bg-indigo-600 text-white rounded-lg shadow">
         <div>
           <h1 className="text-2xl font-bold">Chairman Faculty & Student Welfare</h1>
-          <p className="text-sm opacity-90 mt-1">Welcome, {user.name}</p>
         </div>
         <button
           onClick={logout}

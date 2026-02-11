@@ -5,20 +5,27 @@ import DashboardStats from '@/app/components/DashboardStats';
 import ClubsTable from '@/app/components/ClubsTable';
 
 export default function OfficeClerkDashboard() {
-  const { user, logout } = useAuth({
+  const { user, logout, isLoading } = useAuth({
     required: true,
     allowedRoles: ['OFFICE_CLERK'],
   });
 
-  if (!user) return null;
+  if (isLoading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
       <div className="flex justify-between items-center mb-6 px-4 py-3 bg-blue-500 text-white rounded-lg shadow">
         <div>
-          <h1 className="text-2xl font-bold">Office Clerk Dashboard</h1>
-          <p className="text-sm opacity-90 mt-1">Welcome, {user.name}</p>
-</div>
+          <h1 className="text-2xl font-bold">Office Clerk Dashboard</h1></div>
         <button
           onClick={logout}
           className="px-4 py-2 bg-white text-blue-600 rounded-md hover:bg-gray-100 transition-colors font-medium"

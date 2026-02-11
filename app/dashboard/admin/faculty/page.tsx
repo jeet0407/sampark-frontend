@@ -8,6 +8,7 @@ type Faculty = {
   id: string;
   name: string;
   email: string;
+  department: string | null; // Add department
   isActive: boolean;
   signatureUrl: string | null;
   createdAt: string;
@@ -22,10 +23,12 @@ export default function FacultyPage() {
   const [offset, setOffset] = useState(0);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [department, setDepartment] = useState(''); // Add department state
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<{
     name?: string;
     email?: string;
+    department?: string; // Add department error
   }>({});
 
   useEffect(() => {
@@ -61,7 +64,7 @@ export default function FacultyPage() {
   // ============ MUTATIONS ============
 
   const createFaculty = useMutation({
-    mutationFn: (data: { name: string; email: string }) =>
+    mutationFn: (data: { name: string; email: string; department: string }) =>
       apiFetch<Faculty>('/admin/faculty', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -69,9 +72,10 @@ export default function FacultyPage() {
     onSuccess: (newFaculty) => {
       setName('');
       setEmail('');
+      setDepartment(''); // Clear department
       setErrors({});
       setSuccessMessage(
-        `Faculty "${newFaculty.name}" created successfully! A welcome email with password setup link has been sent to ${newFaculty.email}.`
+        `Faculty "${newFaculty.name}" (${newFaculty.department}) created successfully! A welcome email with password setup link has been sent to ${newFaculty.email}.`
       );
       setOffset(0);
       qc.invalidateQueries({ queryKey: ['admin-faculty'] });
@@ -126,9 +130,13 @@ export default function FacultyPage() {
       newErrors.email = 'Please enter a valid email address';
     }
 
+    if (!department || department.length < 2) {
+      newErrors.department = 'Department name must be at least 2 characters';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [name, email]);
+  }, [name, email, department]);
 
   const handleCreateFaculty = () => {
     if (!validateForm()) {
@@ -136,11 +144,11 @@ export default function FacultyPage() {
     }
 
     const confirmed = window.confirm(
-      `Are you sure you want to create this faculty account?\n\nName: ${name}\nEmail: ${email}\n\nA welcome email will be sent to this address with instructions to set up their password.`
+      `Are you sure you want to create this faculty account?\n\nName: ${name}\nEmail: ${email}\nDepartment: ${department}\n\nA welcome email will be sent to this address with instructions to set up their password.`
     );
 
     if (confirmed) {
-      createFaculty.mutate({ name, email });
+      createFaculty.mutate({ name, email, department });
     }
   };
 
@@ -215,10 +223,10 @@ export default function FacultyPage() {
           </h2>
 
           <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-black">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-black">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                  Faculty Name
+                  Faculty Name <span className="text-red-500">*</span>
                 </label>
                 <input
                   value={name}
@@ -243,7 +251,7 @@ export default function FacultyPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                  Faculty Email
+                  Faculty Email <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="email"
@@ -264,6 +272,32 @@ export default function FacultyPage() {
                 {errors.email && (
                   <p className="text-red-600 text-sm mt-1.5 flex items-center gap-1">
                     <span>⚠</span> {errors.email}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Department <span className="text-red-500">*</span>
+                </label>
+                <input
+                  value={department}
+                  onChange={(e) => {
+                    setDepartment(e.target.value);
+                    if (errors.department)
+                      setErrors({ ...errors, department: undefined });
+                  }}
+                  placeholder="e.g., Computer Science"
+                  disabled={createFaculty.isPending}
+                  className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all disabled:bg-gray-100 disabled:cursor-not-allowed ${
+                    errors.department
+                      ? 'border-red-500 bg-red-50'
+                      : 'border-gray-300 bg-white'
+                  }`}
+                />
+                {errors.department && (
+                  <p className="text-red-600 text-sm mt-1.5 flex items-center gap-1">
+                    <span>⚠</span> {errors.department}
                   </p>
                 )}
               </div>
@@ -324,7 +358,7 @@ export default function FacultyPage() {
 
         {/* Faculty List */}
         <div className="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden">
-          <div className="px-6 py-4 bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200 flex items-center justify-between">
+          <div className="px-6 py-4 bg-linear-to-r from-gray-50 to-gray-100 border-b border-gray-200 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-gray-800">
               All Faculty Members
             </h2>
@@ -420,7 +454,7 @@ export default function FacultyPage() {
                     return (
                       <div
                         key={faculty.id}
-                        className={`group p-5 border border-gray-200 rounded-lg hover:shadow-lg hover:border-blue-300 transition-all duration-200 bg-gradient-to-r from-white to-gray-50 ${
+                        className={`group p-5 border border-gray-200 rounded-lg hover:shadow-lg hover:border-blue-300 transition-all duration-200 bg-linear-to-r from-white to-gray-50 ${
                           isProcessing ? 'opacity-70' : ''
                         }`}
                       >
@@ -430,6 +464,11 @@ export default function FacultyPage() {
                               <h3 className="font-semibold text-gray-900 text-lg truncate">
                                 {faculty.name}
                               </h3>
+                              {faculty.department && (
+                                <span className="px-3 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-700 border border-purple-300">
+                                  🏛️ {faculty.department}
+                                </span>
+                              )}
                               <span
                                 className={`px-3 py-1 text-xs font-semibold rounded-full whitespace-nowrap transition-colors ${
                                   faculty.isActive

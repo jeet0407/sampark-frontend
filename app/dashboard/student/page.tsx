@@ -17,7 +17,6 @@ type DashboardStats = {
     sponsor: number;
     allocated: number;
     spent: number;
-    available: number;
   };
 };
 
@@ -57,7 +56,7 @@ type Profile = {
 };
 
 export default function StudentDashboard() {
-  const { user, logout } = useAuth({
+  const { user, logout, isLoading } = useAuth({
     required: true,
     allowedRoles: ['STUDENT_HEAD'],
   });
@@ -79,8 +78,19 @@ export default function StudentDashboard() {
     queryFn: () => apiFetch<Document[]>('/student/documents'),
   });
 
+  if (isLoading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   // Use profile name, fallback to user email
-  const clubName = profile?.club?.name || 'Your Club';
+  const clubName = profile?.club?.name || 'Your';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -119,26 +129,26 @@ export default function StudentDashboard() {
             <div className="h-10 w-32 bg-white/20 rounded mt-2 animate-pulse"></div>
           ) : (
             <p className="text-4xl font-bold mt-2">
-              ₹{stats?.budget.available.toLocaleString() || 0}
+              ₹{((stats?.budget.sponsor || 0) + (stats?.budget.allocated || 0) - (stats?.budget.spent || 0)).toLocaleString()}
             </p>
           )}
           <div className="grid grid-cols-3 gap-4 mt-6">
             <div>
               <p className="text-sm opacity-75">Sponsor</p>
               <p className="font-semibold">
-                ₹{stats?.budget.sponsor.toLocaleString() || 0}
+                ₹{(stats?.budget.sponsor || 0).toLocaleString()}
               </p>
             </div>
             <div>
               <p className="text-sm opacity-75">Allocated</p>
               <p className="font-semibold">
-                ₹{stats?.budget.allocated.toLocaleString() || 0}
+                ₹{(stats?.budget.allocated || 0).toLocaleString()}
               </p>
             </div>
             <div>
               <p className="text-sm opacity-75">Spent</p>
               <p className="font-semibold">
-                ₹{stats?.budget.spent.toLocaleString() || 0}
+                ₹{(stats?.budget.spent || 0).toLocaleString()}
               </p>
             </div>
           </div>

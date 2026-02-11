@@ -43,7 +43,7 @@ type Profile = {
 };
 
 export default function FacultyDashboard() {
-  const { user, logout } = useAuth({
+  const { user, logout, isLoading } = useAuth({
     required: true,
     allowedRoles: ['FACULTY', 'SUPER_ADMIN'],
   });
@@ -58,12 +58,25 @@ export default function FacultyDashboard() {
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['faculty', 'stats'],
     queryFn: () => apiFetch<DashboardStats>('/faculty/dashboard/stats'),
+    enabled: !!user,
   });
 
   const { data: pendingDocs, isLoading: docsLoading } = useQuery({
     queryKey: ['faculty', 'pending'],
     queryFn: () => apiFetch<PendingDocument[]>('/faculty/documents/pending'),
+    enabled: !!user,
   });
+
+  if (isLoading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   // Use profile name, fallback to user email
   const displayName = profile?.name || user?.name || user?.email || 'User';

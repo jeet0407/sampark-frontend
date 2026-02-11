@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { getMe, logout as logoutApi, type MeResponse, type UserRole } from '@/lib/auth';
 import { ApiError } from '@/lib/api';
 
@@ -40,6 +41,23 @@ export function useAuth(options: UseAuthOptions = {}) {
 
   // Check role access
   const hasAccess = !allowedRoles || (user && allowedRoles.includes(user.role));
+
+  // Auto-redirect on auth failure
+  useEffect(() => {
+    if (!isLoading && required) {
+      // Redirect if unauthorized or no user
+      if (isUnauthorized || (!user && !isLoading)) {
+        queryClient.clear();
+        router.push(redirectTo);
+        return;
+      }
+
+      // Redirect if user doesn't have required role
+      if (user && !hasAccess) {
+        router.push(redirectTo);
+      }
+    }
+  }, [isLoading, isUnauthorized, user, hasAccess, required, router, redirectTo, queryClient]);
 
   // Get redirect path based on role
   const getDashboardPath = (role: UserRole): string => {

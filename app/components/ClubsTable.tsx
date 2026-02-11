@@ -11,7 +11,7 @@ type Club = {
   isActive: boolean;
   sponsorBudget: number;
   allocatedBudget: number;
-  totalSpent: number;
+  allocatedSpent: number;
   createdAt: string;
   loginUser?: {
     id: string;
@@ -80,8 +80,7 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
       setAllocatedBudget('');
       setShowConfirmDialog(false);
       setConfirmData(null);
-      
-      // Show success message
+
       alert(data.message || 'Budget updated successfully!');
     },
     onError: (error: Error) => {
@@ -99,7 +98,6 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
 
     const newBudget = Number(allocatedBudget);
 
-    // Validation
     if (isNaN(newBudget)) {
       alert('Please enter a valid number for allocated budget');
       return;
@@ -111,9 +109,8 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
     }
 
     const oldBudget = Number(editingClub.allocatedBudget);
-    const willResetSpent = oldBudget !== newBudget && Number(editingClub.totalSpent) > 0;
+    const willResetSpent = oldBudget !== newBudget && Number(editingClub.allocatedSpent) > 0;
 
-    // Show confirmation dialog
     setConfirmData({
       clubId: editingClub.id,
       clubName: editingClub.name,
@@ -205,7 +202,6 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
   return (
     <>
       <div className="bg-white rounded-lg shadow overflow-hidden">
-        {/* Pagination Info */}
         <div className="px-6 py-3 border-b border-gray-200 bg-gray-50">
           <p className="text-sm text-gray-700">
             Showing{' '}
@@ -240,14 +236,15 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
                   Allocated Budget
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Total Spent
+                  Allocated Spent
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Available
+                  Allocated Remaining
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Documents
+                  Total Available
                 </th>
+                
                 {canEdit && (
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
@@ -257,10 +254,10 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {clubs.map((club) => {
-                const available =
-                  Number(club.sponsorBudget) +
-                  Number(club.allocatedBudget) -
-                  Number(club.totalSpent);
+                const allocatedRemaining =
+                  Number(club.allocatedBudget) - Number(club.allocatedSpent);
+                const totalAvailable =
+                  Number(club.sponsorBudget) + allocatedRemaining;
 
                 return (
                   <tr key={club.id} className="hover:bg-gray-50">
@@ -315,24 +312,33 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm text-gray-900">
-                        ₹{Number(club.totalSpent).toLocaleString('en-IN')}
+                        ₹{Number(club.allocatedSpent).toLocaleString('en-IN')}
                       </div>
-                      <div className="text-xs text-gray-500">Auto-calculated</div>
+                      <div className="text-xs text-gray-500">Auto-updated</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div
                         className={`text-sm font-medium ${
-                          available >= 0 ? 'text-green-600' : 'text-red-600'
+                          allocatedRemaining >= 0
+                            ? 'text-blue-600'
+                            : 'text-red-600'
                         }`}
                       >
-                        ₹{available.toLocaleString('en-IN')}
+                        ₹{allocatedRemaining.toLocaleString('en-IN')}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">
-                        {club._count?.documents || 0}
+                      <div
+                        className={`text-sm font-bold ${
+                          totalAvailable >= 0
+                            ? 'text-green-600'
+                            : 'text-red-600'
+                        }`}
+                      >
+                        ₹{totalAvailable.toLocaleString('en-IN')}
                       </div>
                     </td>
+                    
                     {canEdit && (
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         {editingClub?.id === club.id ? (
@@ -375,7 +381,6 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
           <div className="text-center py-8 text-gray-500">No clubs found</div>
         )}
 
-        {/* Pagination Controls */}
         {totalPages > 1 && (
           <div className="px-6 py-4 border-t border-gray-200 bg-gray-50">
             <div className="flex items-center justify-between">
@@ -447,20 +452,17 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
                 </p>
               </div>
 
-              
               <div className="bg-yellow-50 border border-yellow-300 rounded p-3">
                 <p className="text-sm font-semibold text-yellow-800 mb-1">
                   ⚠️ Important Notice
                 </p>
                 <p className="text-sm text-yellow-700">
-                  This appears to be a new academic year budget allocation. The{' '}
-                  <strong>Total Spent</strong> will be reset to ₹0.
+                  The <strong>Allocated Spent</strong> will be reset to ₹0 for the new academic year.
                 </p>
                 <p className="text-sm text-yellow-700 mt-2">
                   Sponsor budget will remain unchanged in the club account.
                 </p>
               </div>
-              
             </div>
 
             <div className="flex gap-3">

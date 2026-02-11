@@ -4,8 +4,8 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: false,
-      refetchOnWindowFocus: false,
-      staleTime: 1000 * 60 * 5,  // 5 minutes
+      refetchOnWindowFocus: true,  // Enable refetch on focus to detect auth changes
+      staleTime: 0,
       gcTime: 1000 * 60 * 10,    // 10 minutes
     },
   },
