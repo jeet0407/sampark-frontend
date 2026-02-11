@@ -226,7 +226,7 @@ export default function AuditsPage() {
 
         {/* Audit Logs List */}
         <div className="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden">
-          <div className="px-6 py-4 bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200 flex items-center justify-between">
+          <div className="px-6 py-4 bg-linear-to-r from-gray-50 to-gray-100 border-b border-gray-200 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-gray-800">
               Activity Log
             </h2>
@@ -338,7 +338,7 @@ export default function AuditsPage() {
                   {auditsQuery.data.map((log) => (
                     <div
                       key={log.id}
-                      className="p-4 border border-gray-200 rounded-lg hover:shadow-md hover:border-blue-300 transition-all duration-200 bg-gradient-to-r from-white to-gray-50"
+                      className="p-4 border border-gray-200 rounded-lg hover:shadow-md hover:border-blue-300 transition-all duration-200 bg-linear-to-r from-white to-gray-50"
                     >
                       <div className="flex items-start justify-between gap-4 mb-3">
                         <div className="flex items-center gap-3 flex-wrap">

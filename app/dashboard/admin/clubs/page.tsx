@@ -361,7 +361,7 @@ export default function ClubsPage() {
                     return (
                       <div
                         key={club.id}
-                        className={`group p-5 border border-gray-200 rounded-lg hover:shadow-lg hover:border-blue-300 transition-all duration-200 bg-gradient-to-r from-white to-gray-50 ${
+                        className={`group p-5 border border-gray-200 rounded-lg hover:shadow-lg hover:border-blue-300 transition-all duration-200 bg-linear-to-r from-white to-gray-50 ${
                           isProcessing ? 'opacity-70' : ''
                         }`}
                       >
