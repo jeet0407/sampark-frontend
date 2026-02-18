@@ -3,6 +3,7 @@
 import { useAuth } from '@/hooks/useAuth';
 import DashboardStats from '@/app/components/DashboardStats';
 import ClubsTable from '@/app/components/ClubsTable';
+import Link from 'next/link';
 
 export default function OfficeClerkDashboard() {
   const { user, logout, isLoading } = useAuth({
@@ -42,6 +43,19 @@ export default function OfficeClerkDashboard() {
           View all clubs and their budget information
         </p>
         <ClubsTable canEdit={false} />
+      </div>
+
+      {/* Quick Links */}
+      <div className="mt-6">
+        <Link
+          href="/dashboard/office/office-clerk/profile"
+          className="block p-4 bg-white rounded-lg shadow border hover:shadow-md transition-shadow"
+        >
+          <h3 className="font-semibold text-gray-900">Manage Signature</h3>
+          <p className="text-sm text-gray-500 mt-1">
+            Upload or update your signature
+          </p>
+        </Link>
       </div>
     </div>
   );
