@@ -1,0 +1,597 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { type FinancialItem } from '@/lib/pdf';
+import { API_BASE_URL } from '@/lib/api';
+import axios from 'axios';
+
+interface Faculty {
+  id: string;
+  name: string;
+  email: string;
+  department: string;
+}
+
+interface ClubData {
+  id: string;
+  name: string;
+  email: string;
+  sponsorBudget: number;
+  allocatedBudget: number;
+  allocatedSpent: number;
+  allocatedRemaining: number;
+  totalAvailable: number;
+}
+
+export default function NewDocumentPage() {
+  const router = useRouter();
+  
+  const [isLoading, setIsLoading] = useState(true);
+  const [faculties, setFaculties] = useState<Faculty[]>([]);
+  const [clubData, setClubData] = useState<ClubData | null>(null);
+
+  // Form data state
+  const [formData, setFormData] = useState({
+    documentNumber: '',
+    chapterCode: '',
+    subject: '',
+    scheduleDate: '',
+    eventVenue: '',
+    eventTitle: '',
+    eventCategory: '',
+    briefDescription: '',
+    objectives: '',
+    targetAudience: '',
+    expectedParticipants: 0,
+    judges: '',
+    studentName: '',
+    studentRollNo: '',
+    studentBranch: '',
+    studentMobileNo: '',
+    proposedFromSponsor: 0,
+    proposedFromAllocated: 0,
+    needsDirectorSignature: false,
+  });
+
+  // Financial items state
+  const [financialItems, setFinancialItems] = useState<FinancialItem[]>([
+    { description: '', amount: 0 },
+  ]);
+
+  // Selected faculties
+  const [selectedFaculties, setSelectedFaculties] = useState<
+    Array<{
+      facultyId: string;
+      designation: string;
+      mobileNumber: string;
+    }>
+  >([]);
+
+  // Load faculties, club data, and localStorage form data if available
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [facultiesRes, clubRes] = await Promise.all([
+          axios.get(`${API_BASE_URL}/public/faculties`),
+          axios.get(`${API_BASE_URL}/student/club`, { withCredentials: true }),
+        ]);
+        
+        setFaculties(facultiesRes.data);
+        setClubData(clubRes.data);
+
+        // Load form data from localStorage if available
+        const savedFormData = localStorage.getItem('documentFormData');
+        if (savedFormData) {
+          try {
+            const parsed = JSON.parse(savedFormData);
+            setFormData(parsed.formData || {});
+            setFinancialItems(parsed.financialItems || [{ description: '', amount: 0 }]);
+            setSelectedFaculties(parsed.selectedFaculties || []);
+          } catch (e) {
+            console.error('Error parsing saved form data:', e);
+          }
+        }
+
+        setIsLoading(false);
+      } catch (error) {
+        console.error('Error loading data:', error);
+        setIsLoading(false);
+      }
+    };
+
+    loadData();
+  }, []);
+
+  const addFinancialItem = () => {
+    setFinancialItems([...financialItems, { description: '', amount: 0 }]);
+  };
+
+  const removeFinancialItem = (index: number) => {
+    if (financialItems.length > 1) {
+      setFinancialItems(financialItems.filter((_, i) => i !== index));
+    }
+  };
+
+  const updateFinancialItem = (index: number, field: keyof FinancialItem, value: string | number) => {
+    const updated = [...financialItems];
+    updated[index] = { ...updated[index], [field]: value };
+    setFinancialItems(updated);
+  };
+
+  const addFaculty = () => {
+    setSelectedFaculties([
+      ...selectedFaculties,
+      { facultyId: '', designation: '', mobileNumber: '' },
+    ]);
+  };
+
+  const removeFaculty = (index: number) => {
+    setSelectedFaculties(selectedFaculties.filter((_, i) => i !== index));
+  };
+
+  const updateFaculty = (
+    index: number,
+    field: 'facultyId' | 'designation' | 'mobileNumber',
+    value: string
+  ) => {
+    const updated = [...selectedFaculties];
+    updated[index] = { ...updated[index], [field]: value };
+    setSelectedFaculties(updated);
+  };
+
+  const handlePreview = async () => {
+    // Save form data to localStorage
+    const dataToSave = {
+      formData,
+      financialItems,
+      selectedFaculties,
+    };
+    localStorage.setItem('documentFormData', JSON.stringify(dataToSave));
+    
+    // Navigate to preview page
+    router.push('/dashboard/student/documents/preview');
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-lg">Loading...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto p-6 text-black">
+      <h1 className="text-3xl font-bold mb-6">Create New Event Document</h1>
+
+      <form className="space-y-6">
+        {/* Section 1: Basic Event Details */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h2 className="text-xl font-semibold mb-4">Basic Event Details</h2>
+          
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Document Number (No.)</label>
+              <input
+                type="text"
+                value={formData.documentNumber}
+                onChange={(e) => setFormData({ ...formData, documentNumber: e.target.value })}
+                placeholder="e.g., CSI/2026/001"
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Chapter/Club Code No</label>
+              <input
+                type="text"
+                value={formData.chapterCode}
+                onChange={(e) => setFormData({ ...formData, chapterCode: e.target.value })}
+                placeholder="e.g., CSI, IEEE, etc."
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Subject</label>
+              <input
+                type="text"
+                value={formData.subject}
+                onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Schedule of Event (Date, Day)</label>
+              <input
+                type="text"
+                value={formData.scheduleDate}
+                onChange={(e) => setFormData({ ...formData, scheduleDate: e.target.value })}
+                placeholder="e.g., 25th March 2026, Monday"
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Event Venue</label>
+              <input
+                type="text"
+                value={formData.eventVenue}
+                onChange={(e) => setFormData({ ...formData, eventVenue: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Event Information */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h2 className="text-xl font-semibold mb-4">Event Information</h2>
+          
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Title of the Event</label>
+              <input
+                type="text"
+                value={formData.eventTitle}
+                onChange={(e) => setFormData({ ...formData, eventTitle: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Category of the Event</label>
+              <select
+                value={formData.eventCategory}
+                onChange={(e) => setFormData({ ...formData, eventCategory: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                required
+              >
+                <option value="">Select category</option>
+                <option value="Technical">Technical</option>
+                <option value="Cultural">Cultural</option>
+                <option value="Sports">Sports</option>
+                <option value="Workshop">Workshop</option>
+                <option value="Seminar">Seminar</option>
+                <option value="Competition">Competition</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">
+                Brief Description (Maximum 100 Words)
+              </label>
+              <textarea
+                value={formData.briefDescription}
+                onChange={(e) => setFormData({ ...formData, briefDescription: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                rows={3}
+                maxLength={500}
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">
+                Objectives (Maximum 100 Words)
+              </label>
+              <textarea
+                value={formData.objectives}
+                onChange={(e) => setFormData({ ...formData, objectives: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                rows={3}
+                maxLength={500}
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Target Audience</label>
+              <input
+                type="text"
+                value={formData.targetAudience}
+                onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value })}
+                placeholder="e.g., All students, 1st year students, etc."
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Expected Number of Participants</label>
+              <input
+                type="number"
+                value={formData.expectedParticipants}
+                onChange={(e) => setFormData({ ...formData, expectedParticipants: parseInt(e.target.value) || 0 })}
+                className="w-full px-3 py-2 border rounded"
+                min="0"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">
+                Name of Judges / Expert (Minimum 2) with designation / institute / company
+              </label>
+              <textarea
+                value={formData.judges}
+                onChange={(e) => setFormData({ ...formData, judges: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                rows={3}
+                placeholder="List judges with their designations and affiliations"
+                required
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3: Financial Proposal */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h2 className="text-xl font-semibold mb-4">Financial Proposal</h2>
+          
+          <div className="space-y-3">
+            {financialItems.map((item, index) => (
+              <div key={index} className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Item description"
+                  value={item.description}
+                  onChange={(e) => updateFinancialItem(index, 'description', e.target.value)}
+                  className="flex-1 px-3 py-2 border rounded"
+                  required
+                />
+                <input
+                  type="number"
+                  placeholder="Amount"
+                  value={item.amount}
+                  onChange={(e) => updateFinancialItem(index, 'amount', parseFloat(e.target.value) || 0)}
+                  className="w-32 px-3 py-2 border rounded"
+                  min="0"
+                  required
+                />
+                {financialItems.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeFinancialItem(index)}
+                    className="px-3 py-2 bg-red-500 text-white rounded hover:bg-red-600"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          
+          <button
+            type="button"
+            onClick={addFinancialItem}
+            className="mt-3 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+          >
+            Add Item
+          </button>
+
+          <div className="mt-4 p-3 bg-gray-100 rounded">
+            <strong>Total: ₹ {financialItems.reduce((sum, item) => sum + item.amount, 0).toLocaleString('en-IN')}</strong>
+          </div>
+        </div>
+
+        {/* Section 4: Student Signature */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h2 className="text-xl font-semibold mb-4">Student Head Details</h2>
+          
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Name</label>
+              <input
+                type="text"
+                value={formData.studentName}
+                onChange={(e) => setFormData({ ...formData, studentName: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Roll No</label>
+              <input
+                type="text"
+                value={formData.studentRollNo}
+                onChange={(e) => setFormData({ ...formData, studentRollNo: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Branch</label>
+              <input
+                type="text"
+                value={formData.studentBranch}
+                onChange={(e) => setFormData({ ...formData, studentBranch: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1">Mobile No</label>
+              <input
+                type="tel"
+                value={formData.studentMobileNo}
+                onChange={(e) => setFormData({ ...formData, studentMobileNo: e.target.value })}
+                className="w-full px-3 py-2 border rounded"
+                required
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 5: Faculty Signatures */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h2 className="text-xl font-semibold mb-4">Faculty Signatures</h2>
+          
+          <div className="space-y-4">
+            {selectedFaculties.map((sf, index) => (
+              <div key={index} className="p-4 border rounded space-y-3">
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Select Faculty</label>
+                    <select
+                      value={sf.facultyId}
+                      onChange={(e) => updateFaculty(index, 'facultyId', e.target.value)}
+                      className="w-full px-3 py-2 border rounded"
+                      required
+                    >
+                      <option value="">Select...</option>
+                      {faculties.map((faculty) => (
+                        <option key={faculty.id} value={faculty.id}>
+                          {faculty.name} - {faculty.department}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Designation</label>
+                    <input
+                      type="text"
+                      value={sf.designation}
+                      onChange={(e) => updateFaculty(index, 'designation', e.target.value)}
+                      className="w-full px-3 py-2 border rounded"
+                      placeholder="e.g., Faculty Advisor"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Mobile Number</label>
+                    <input
+                      type="tel"
+                      value={sf.mobileNumber}
+                      onChange={(e) => updateFaculty(index, 'mobileNumber', e.target.value)}
+                      className="w-full px-3 py-2 border rounded"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => removeFaculty(index)}
+                  className="px-3 py-1 bg-red-500 text-white text-sm rounded hover:bg-red-600"
+                >
+                  Remove Faculty
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={addFaculty}
+            className="mt-3 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          >
+            Add Faculty
+          </button>
+        </div>
+
+        {/* Section 6: Office Use */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h2 className="text-xl font-semibold mb-4">Office Use (Budget Allocation)</h2>
+          
+          {clubData && (
+            <div className="space-y-4">
+              <div className="p-3 bg-blue-50 rounded">
+                <p><strong>Available Sponsor Budget:</strong> ₹ {clubData.sponsorBudget.toLocaleString('en-IN')}</p>
+                <p><strong>Remaining Allocated Budget:</strong> ₹ {clubData.allocatedRemaining.toLocaleString('en-IN')}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1">
+                    Proposed from Sponsorship Budget
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.proposedFromSponsor}
+                    onChange={(e) => setFormData({ ...formData, proposedFromSponsor: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border rounded"
+                    min="0"
+                    max={clubData.sponsorBudget}
+                  />
+                  {formData.proposedFromSponsor > clubData.sponsorBudget && (
+                    <p className="text-red-500 text-sm mt-1">Exceeds available sponsor budget!</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-1">
+                    Proposed from Allocated Budget
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.proposedFromAllocated}
+                    onChange={(e) => setFormData({ ...formData, proposedFromAllocated: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border rounded"
+                    min="0"
+                    max={clubData.allocatedRemaining}
+                  />
+                  {formData.proposedFromAllocated > clubData.allocatedRemaining && (
+                    <p className="text-red-500 text-sm mt-1">Exceeds remaining allocated budget!</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Section 7: Director Signature */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h2 className="text-xl font-semibold mb-4">Additional Approvals</h2>
+          
+          <div className="flex items-center">
+            <input
+              type="checkbox"
+              id="directorSignature"
+              checked={formData.needsDirectorSignature}
+              onChange={(e) => setFormData({ ...formData, needsDirectorSignature: e.target.checked })}
+              className="mr-2"
+            />
+            <label htmlFor="directorSignature" className="text-sm">
+              Requires Director Signature (for non-consumable items above ₹2 lakhs)
+            </label>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.removeItem('documentFormData');
+              router.back();
+            }}
+            className="px-6 py-2 bg-gray-500 text-white rounded hover:bg-gray-600"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handlePreview}
+            className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          >
+            Preview Document
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

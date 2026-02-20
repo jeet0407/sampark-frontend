@@ -34,10 +34,11 @@ type Document = {
     status: string;
     feedback: string | null;
     actedAt: string | null;
-    faculty: {
+    assignedUser: {
       id: string;
       name: string;
-    };
+      role: string;
+    } | null;
   }[];
 };
 
@@ -248,7 +249,7 @@ export default function StudentDashboard() {
                           <div
                             key={step.id}
                             className={`h-2 flex-1 rounded-full ${getStepColor(step.status)}`}
-                            title={`${step.faculty.name} - ${step.status}`}
+                            title={`${step.assignedUser?.name || 'Pending'} - ${step.status}`}
                           />
                         ))}
                       </div>
