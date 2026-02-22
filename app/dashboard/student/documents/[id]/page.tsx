@@ -247,37 +247,8 @@ export default function DocumentDetailsPage() {
               <>
                 <button
                   onClick={() => {
-                    // Save document metadata to localStorage for editing
-                    if (document.metadata) {
-                      const formDataToSave = {
-                        formData: {
-                          documentNumber: document.metadata.documentNumber || '',
-                          chapterCode: document.metadata.chapterCode || '',
-                          subject: document.metadata.subject || '',
-                          scheduleDate: document.metadata.scheduleDate || '',
-                          eventVenue: document.metadata.eventVenue || '',
-                          eventTitle: document.metadata.eventTitle || '',
-                          eventCategory: document.metadata.eventCategory || '',
-                          briefDescription: document.metadata.briefDescription || '',
-                          objectives: document.metadata.objectives || '',
-                          targetAudience: document.metadata.targetAudience || '',
-                          expectedParticipants: document.metadata.expectedParticipants || 0,
-                          judges: document.metadata.judges || '',
-                          studentName: document.metadata.studentSignature?.name || '',
-                          studentRollNo: document.metadata.studentSignature?.rollNo || '',
-                          studentBranch: document.metadata.studentSignature?.branch || '',
-                          studentMobileNo: document.metadata.studentSignature?.mobileNo || '',
-                          proposedFromSponsor: document.metadata.officeUse?.proposedFromSponsor || 0,
-                          proposedFromAllocated: document.metadata.officeUse?.proposedFromAllocated || 0,
-                          needsDirectorSignature: document.metadata.needsDirectorSignature || false,
-                        },
-                        financialItems: document.metadata.financialItems || [{ description: '', amount: 0 }],
-                        selectedFaculties: document.metadata.facultySignatures || [],
-                      };
-                      localStorage.setItem('documentFormData', JSON.stringify(formDataToSave));
-                      localStorage.setItem('editingDocumentId', documentId);
-                    }
-                    router.push('/dashboard/student/documents/new');
+                    // Navigate to edit page with document ID as URL parameter
+                    router.push(`/dashboard/student/documents/new?edit=${documentId}`);
                   }}
                   className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
                 >

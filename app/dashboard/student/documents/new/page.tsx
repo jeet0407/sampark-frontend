@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { type FinancialItem } from '@/lib/pdf';
 import { API_BASE_URL } from '@/lib/api';
 import axios from 'axios';
@@ -26,6 +26,8 @@ interface ClubData {
 
 export default function NewDocumentPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editDocumentId = searchParams.get('edit'); // Get document ID from URL if editing
   
   const [isLoading, setIsLoading] = useState(true);
   const [faculties, setFaculties] = useState<Faculty[]>([]);
@@ -37,6 +39,7 @@ export default function NewDocumentPage() {
     chapterCode: '',
     subject: '',
     scheduleDate: '',
+    scheduleDateRaw: '',
     eventVenue: '',
     eventTitle: '',
     eventCategory: '',
@@ -68,7 +71,7 @@ export default function NewDocumentPage() {
     }>
   >([]);
 
-  // Load faculties, club data, and localStorage form data if available
+  // Load faculties, club data, and document metadata if editing
   useEffect(() => {
     const loadData = async () => {
       try {
@@ -80,16 +83,54 @@ export default function NewDocumentPage() {
         setFaculties(facultiesRes.data);
         setClubData(clubRes.data);
 
-        // Load form data from localStorage if available
-        const savedFormData = localStorage.getItem('documentFormData');
-        if (savedFormData) {
+        // If editing a document, fetch its metadata from the API
+        if (editDocumentId) {
           try {
-            const parsed = JSON.parse(savedFormData);
-            setFormData(parsed.formData || {});
-            setFinancialItems(parsed.financialItems || [{ description: '', amount: 0 }]);
-            setSelectedFaculties(parsed.selectedFaculties || []);
-          } catch (e) {
-            console.error('Error parsing saved form data:', e);
+            const docRes = await axios.get(
+              `${API_BASE_URL}/student/documents/${editDocumentId}`,
+              { withCredentials: true }
+            );
+            
+            const doc = docRes.data;
+            
+            // Only allow editing if status is DRAFT
+            if (doc.status !== 'DRAFT') {
+              alert('Only draft documents can be edited');
+              router.push(`/dashboard/student/documents/${editDocumentId}`);
+              return;
+            }
+
+            // Load form data from document metadata
+            if (doc.metadata) {
+              setFormData({
+                documentNumber: doc.metadata.documentNumber || '',
+                chapterCode: doc.metadata.chapterCode || '',
+                subject: doc.metadata.subject || '',
+                scheduleDate: doc.metadata.scheduleDate || '',
+                scheduleDateRaw: doc.metadata.scheduleDateRaw || '',
+                eventVenue: doc.metadata.eventVenue || '',
+                eventTitle: doc.metadata.eventTitle || '',
+                eventCategory: doc.metadata.eventCategory || '',
+                briefDescription: doc.metadata.briefDescription || '',
+                objectives: doc.metadata.objectives || '',
+                targetAudience: doc.metadata.targetAudience || '',
+                expectedParticipants: doc.metadata.expectedParticipants || 0,
+                judges: doc.metadata.judges || '',
+                studentName: doc.metadata.studentSignature?.name || '',
+                studentRollNo: doc.metadata.studentSignature?.rollNo || '',
+                studentBranch: doc.metadata.studentSignature?.branch || '',
+                studentMobileNo: doc.metadata.studentSignature?.mobileNo || '',
+                proposedFromSponsor: doc.metadata.officeUse?.proposedFromSponsor || 0,
+                proposedFromAllocated: doc.metadata.officeUse?.proposedFromAllocated || 0,
+                needsDirectorSignature: doc.metadata.needsDirectorSignature || false,
+              });
+              setFinancialItems(doc.metadata.financialItems || [{ description: '', amount: 0 }]);
+              setSelectedFaculties(doc.metadata.facultySignatures || []);
+            }
+          } catch (error) {
+            console.error('Error loading document:', error);
+            alert('Error loading document for editing');
+            router.push('/dashboard/student/documents');
           }
         }
 
@@ -101,7 +142,7 @@ export default function NewDocumentPage() {
     };
 
     loadData();
-  }, []);
+  }, [editDocumentId, router]);
 
   const addFinancialItem = () => {
     setFinancialItems([...financialItems, { description: '', amount: 0 }]);
@@ -141,13 +182,14 @@ export default function NewDocumentPage() {
   };
 
   const handlePreview = async () => {
-    // Save form data to localStorage
+    // Temporarily save form data to sessionStorage for preview page
     const dataToSave = {
       formData,
       financialItems,
       selectedFaculties,
+      editDocumentId, // Include if editing
     };
-    localStorage.setItem('documentFormData', JSON.stringify(dataToSave));
+    sessionStorage.setItem('previewDocumentData', JSON.stringify(dataToSave));
     
     // Navigate to preview page
     router.push('/dashboard/student/documents/preview');
@@ -163,7 +205,9 @@ export default function NewDocumentPage() {
 
   return (
     <div className="max-w-4xl mx-auto p-6 text-black">
-      <h1 className="text-3xl font-bold mb-6">Create New Event Document</h1>
+      <h1 className="text-3xl font-bold mb-6">
+        {editDocumentId ? 'Edit Event Document' : 'Create New Event Document'}
+      </h1>
 
       <form className="space-y-6">
         {/* Section 1: Basic Event Details */}
@@ -209,13 +253,38 @@ export default function NewDocumentPage() {
             <div>
               <label className="block text-sm font-medium mb-1">Schedule of Event (Date, Day)</label>
               <input
-                type="text"
-                value={formData.scheduleDate}
-                onChange={(e) => setFormData({ ...formData, scheduleDate: e.target.value })}
-                placeholder="e.g., 25th March 2026, Monday"
+                type="date"
+                value={formData.scheduleDateRaw}
+                min={
+                  (() => {
+                    const minDate = new Date();
+                    minDate.setDate(minDate.getDate() + 15);
+                    return minDate.toISOString().split('T')[0];
+                  })()
+                }
+                onChange={(e) => {
+                  const selectedDate = new Date(e.target.value + 'T00:00:00');
+                  const day = selectedDate.toLocaleDateString('en-US', { weekday: 'long' });
+                  const dateNum = selectedDate.getDate();
+                  const suffix = 
+                    dateNum === 1 || dateNum === 21 || dateNum === 31 ? 'st' :
+                    dateNum === 2 || dateNum === 22 ? 'nd' :
+                    dateNum === 3 || dateNum === 23 ? 'rd' : 'th';
+                  const month = selectedDate.toLocaleDateString('en-US', { month: 'long' });
+                  const year = selectedDate.getFullYear();
+                  const formattedDate = `${dateNum}${suffix} ${month} ${year}, ${day}`;
+                  setFormData({ 
+                    ...formData, 
+                    scheduleDate: formattedDate,
+                    scheduleDateRaw: e.target.value 
+                  });
+                }}
                 className="w-full px-3 py-2 border rounded"
                 required
               />
+              {formData.scheduleDate && (
+                <p className="text-sm text-gray-600 mt-1">Selected: {formData.scheduleDate}</p>
+              )}
             </div>
 
             <div>
@@ -249,20 +318,14 @@ export default function NewDocumentPage() {
 
             <div>
               <label className="block text-sm font-medium mb-1">Category of the Event</label>
-              <select
+              <input
+                type="text"
                 value={formData.eventCategory}
                 onChange={(e) => setFormData({ ...formData, eventCategory: e.target.value })}
+                placeholder="e.g., Technical, Cultural, Sports, Workshop, Seminar, Competition"
                 className="w-full px-3 py-2 border rounded"
                 required
-              >
-                <option value="">Select category</option>
-                <option value="Technical">Technical</option>
-                <option value="Cultural">Cultural</option>
-                <option value="Sports">Sports</option>
-                <option value="Workshop">Workshop</option>
-                <option value="Seminar">Seminar</option>
-                <option value="Competition">Competition</option>
-              </select>
+              />
             </div>
 
             <div>
@@ -352,7 +415,14 @@ export default function NewDocumentPage() {
                   type="number"
                   placeholder="Amount"
                   value={item.amount}
-                  onChange={(e) => updateFinancialItem(index, 'amount', parseFloat(e.target.value) || 0)}
+                  onChange={(e) => {
+                    const value = parseFloat(e.target.value) || 0;
+                    if (value < 0) {
+                      alert('Amount cannot be negative');
+                      return;
+                    }
+                    updateFinancialItem(index, 'amount', value);
+                  }}
                   className="w-32 px-3 py-2 border rounded"
                   min="0"
                   required
@@ -379,7 +449,7 @@ export default function NewDocumentPage() {
           </button>
 
           <div className="mt-4 p-3 bg-gray-100 rounded">
-            <strong>Total: ₹ {financialItems.reduce((sum, item) => sum + item.amount, 0).toLocaleString('en-IN')}</strong>
+            <strong>Total: Rs {financialItems.reduce((sum, item) => sum + item.amount, 0).toLocaleString('en-IN')}</strong>
           </div>
         </div>
 
@@ -439,25 +509,35 @@ export default function NewDocumentPage() {
           <h2 className="text-xl font-semibold mb-4">Faculty Signatures</h2>
           
           <div className="space-y-4">
-            {selectedFaculties.map((sf, index) => (
-              <div key={index} className="p-4 border rounded space-y-3">
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Select Faculty</label>
-                    <select
-                      value={sf.facultyId}
-                      onChange={(e) => updateFaculty(index, 'facultyId', e.target.value)}
-                      className="w-full px-3 py-2 border rounded"
-                      required
-                    >
-                      <option value="">Select...</option>
-                      {faculties.map((faculty) => (
-                        <option key={faculty.id} value={faculty.id}>
-                          {faculty.name} - {faculty.department}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+            {selectedFaculties.map((sf, index) => {
+              // Filter out already selected faculties (except current selection)
+              const availableFaculties = faculties.filter(
+                (faculty) =>
+                  !selectedFaculties.some(
+                    (selected, idx) =>
+                      idx !== index && selected.facultyId === faculty.id
+                  )
+              );
+              
+              return (
+                <div key={index} className="p-4 border rounded space-y-3">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-sm font-medium mb-1">Select Faculty</label>
+                      <select
+                        value={sf.facultyId}
+                        onChange={(e) => updateFaculty(index, 'facultyId', e.target.value)}
+                        className="w-full px-3 py-2 border rounded"
+                        required
+                      >
+                        <option value="">Select...</option>
+                        {availableFaculties.map((faculty) => (
+                          <option key={faculty.id} value={faculty.id}>
+                            {faculty.name} - {faculty.department}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
                   <div>
                     <label className="block text-sm font-medium mb-1">Designation</label>
@@ -476,10 +556,21 @@ export default function NewDocumentPage() {
                     <input
                       type="tel"
                       value={sf.mobileNumber}
-                      onChange={(e) => updateFaculty(index, 'mobileNumber', e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '');
+                        if (value.length <= 10) {
+                          updateFaculty(index, 'mobileNumber', value);
+                        }
+                      }}
+                      pattern="[0-9]{10}"
+                      maxLength={10}
+                      placeholder="10 digit mobile number"
                       className="w-full px-3 py-2 border rounded"
                       required
                     />
+                    {sf.mobileNumber && sf.mobileNumber.length !== 10 && (
+                      <p className="text-red-500 text-xs mt-1">Mobile number must be exactly 10 digits</p>
+                    )}
                   </div>
                 </div>
 
@@ -491,7 +582,8 @@ export default function NewDocumentPage() {
                   Remove Faculty
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           <button
@@ -510,8 +602,8 @@ export default function NewDocumentPage() {
           {clubData && (
             <div className="space-y-4">
               <div className="p-3 bg-blue-50 rounded">
-                <p><strong>Available Sponsor Budget:</strong> ₹ {clubData.sponsorBudget.toLocaleString('en-IN')}</p>
-                <p><strong>Remaining Allocated Budget:</strong> ₹ {clubData.allocatedRemaining.toLocaleString('en-IN')}</p>
+                <p><strong>Available Sponsor Budget:</strong> Rs {clubData.sponsorBudget.toLocaleString('en-IN')}</p>
+                <p><strong>Remaining Allocated Budget:</strong> Rs {clubData.allocatedRemaining.toLocaleString('en-IN')}</p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -576,8 +668,8 @@ export default function NewDocumentPage() {
           <button
             type="button"
             onClick={() => {
-              localStorage.removeItem('documentFormData');
-              router.back();
+              sessionStorage.removeItem('previewDocumentData');
+              router.push('/dashboard/student/documents');
             }}
             className="px-6 py-2 bg-gray-500 text-white rounded hover:bg-gray-600"
           >

@@ -11,10 +11,10 @@ export default function DocumentPreviewPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Load form data from localStorage (runs once on mount)
+  // Load form data from sessionStorage
   const loadFormData = () => {
     if (typeof window === 'undefined') return null;
-    const savedData = localStorage.getItem('documentFormData');
+    const savedData = sessionStorage.getItem('previewDocumentData');
     if (!savedData) return null;
     try {
       return JSON.parse(savedData);
@@ -26,13 +26,11 @@ export default function DocumentPreviewPage() {
   const [formData] = useState<{
     formData: Record<string, string | number | boolean>;
     financialItems: Array<{ description: string; amount: number }>;
-    selectedFaculties: Array<{ facultyId: string; designation: string }>;
+    selectedFaculties: Array<{ facultyId: string; designation: string; mobileNumber: string }>;
+    editDocumentId?: string | null;
   } | null>(loadFormData);
 
-  // Get editing ID from localStorage directly
-  const editingDocumentId = typeof window !== 'undefined' 
-    ? localStorage.getItem('editingDocumentId') 
-    : null;
+  const editingDocumentId = formData?.editDocumentId || null;
 
   useEffect(() => {
     if (!formData) {
@@ -47,6 +45,7 @@ export default function DocumentPreviewPage() {
       chapterCode: formData.formData.chapterCode,
       subject: formData.formData.subject,
       scheduleDate: formData.formData.scheduleDate,
+      scheduleDateRaw: formData.formData.scheduleDateRaw,
       eventVenue: formData.formData.eventVenue,
       eventTitle: formData.formData.eventTitle,
       eventCategory: formData.formData.eventCategory,
@@ -108,6 +107,7 @@ export default function DocumentPreviewPage() {
         chapterCode: formData.formData.chapterCode,
         subject: formData.formData.subject,
         scheduleDate: formData.formData.scheduleDate,
+        scheduleDateRaw: formData.formData.scheduleDateRaw,
         eventVenue: formData.formData.eventVenue,
         eventTitle: formData.formData.eventTitle,
         eventCategory: formData.formData.eventCategory,
@@ -150,10 +150,13 @@ export default function DocumentPreviewPage() {
 
       localStorage.removeItem('documentFormData');
       localStorage.removeItem('editingDocumentId');
+      sessionStorage.removeItem('activeDocumentSession');
+      sessionStorage.removeItem('previewDocumentData');
       router.push(`/dashboard/student/documents/${response.data.document.id}`);
     } catch (error) {
       console.error('Error saving draft:', error);
       alert('Error saving document as draft');
+    } finally {
       setIsSaving(false);
     }
   };
@@ -176,6 +179,7 @@ export default function DocumentPreviewPage() {
         chapterCode: formData.formData.chapterCode,
         subject: formData.formData.subject,
         scheduleDate: formData.formData.scheduleDate,
+        scheduleDateRaw: formData.formData.scheduleDateRaw,
         eventVenue: formData.formData.eventVenue,
         eventTitle: formData.formData.eventTitle,
         eventCategory: formData.formData.eventCategory,
@@ -218,18 +222,25 @@ export default function DocumentPreviewPage() {
 
       localStorage.removeItem('documentFormData');
       localStorage.removeItem('editingDocumentId');
+      sessionStorage.removeItem('activeDocumentSession');
+      sessionStorage.removeItem('previewDocumentData');
       alert('Document submitted successfully!');
       router.push(`/dashboard/student/documents/${response.data.document.id}`);
     } catch (error) {
       console.error('Error submitting document:', error);
       alert('Error submitting document');
+    } finally {
       setIsSaving(false);
     }
   };
 
   const handleEdit = () => {
-    // Form data is already in localStorage, just go back
-    router.push('/dashboard/student/documents/new');
+    // Navigate back to edit page with document ID if editing
+    if (editingDocumentId) {
+      router.push(`/dashboard/student/documents/new?edit=${editingDocumentId}`);
+    } else {
+      router.push('/dashboard/student/documents/new');
+    }
   };
 
   if (isLoading) {

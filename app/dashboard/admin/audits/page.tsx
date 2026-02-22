@@ -175,11 +175,11 @@ export default function AuditsPage() {
                 <span className="text-gray-700 font-medium">{change.label}:</span>
                 <div className="flex items-center gap-2">
                   <span className="text-gray-500 line-through">
-                    ₹{change.old.toLocaleString('en-IN')}
+                    Rs {change.old.toLocaleString('en-IN')}
                   </span>
                   <span className="text-gray-400">→</span>
                   <span className="font-bold text-gray-900">
-                    ₹{change.new.toLocaleString('en-IN')}
+                    Rs {change.new.toLocaleString('en-IN')}
                   </span>
                 </div>
               </div>

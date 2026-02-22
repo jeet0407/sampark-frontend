@@ -69,13 +69,13 @@ export function useAuth(options: UseAuthOptions = {}) {
       case 'STUDENT_HEAD':
         return '/dashboard/student';
       case 'OFFICE_CLERK':
-        return '/dashboard/office-clerk';
+        return '/dashboard/office/office-clerk';
       case 'CHAIRMAN_F_SW':
-        return '/dashboard/chairman';
+        return '/dashboard/office/chairman';
       case 'ASSOCIATE_DEAN_SW':
-        return '/dashboard/associate-dean';
+        return '/dashboard/office/associate-dean';
       case 'DEAN_SW':
-        return '/dashboard/dean';
+        return '/dashboard/office/dean';
       default:
         return '/login';
     }

@@ -103,7 +103,7 @@ export default function DashboardStats() {
           <div>
             <p className="text-sm font-medium text-gray-600">Total Budget</p>
             <p className="text-2xl font-bold text-gray-900">
-              ₹{parseFloat(stats.budgets.totalAllocatedBudget).toLocaleString('en-IN')}
+              Rs {parseFloat(stats.budgets.totalAllocatedBudget).toLocaleString('en-IN')}
             </p>
             <p className="text-xs text-gray-500 mt-1">Allocated</p>
           </div>

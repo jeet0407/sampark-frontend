@@ -130,26 +130,26 @@ export default function StudentDashboard() {
             <div className="h-10 w-32 bg-white/20 rounded mt-2 animate-pulse"></div>
           ) : (
             <p className="text-4xl font-bold mt-2">
-              ₹{((stats?.budget.sponsor || 0) + (stats?.budget.allocated || 0) - (stats?.budget.spent || 0)).toLocaleString()}
+              Rs {((stats?.budget.sponsor || 0) + (stats?.budget.allocated || 0) - (stats?.budget.spent || 0)).toLocaleString()}
             </p>
           )}
           <div className="grid grid-cols-3 gap-4 mt-6">
             <div>
               <p className="text-sm opacity-75">Sponsor</p>
               <p className="font-semibold">
-                ₹{(stats?.budget.sponsor || 0).toLocaleString()}
+                Rs {(stats?.budget.sponsor || 0).toLocaleString()}
               </p>
             </div>
             <div>
               <p className="text-sm opacity-75">Allocated</p>
               <p className="font-semibold">
-                ₹{(stats?.budget.allocated || 0).toLocaleString()}
+                Rs {(stats?.budget.allocated || 0).toLocaleString()}
               </p>
             </div>
             <div>
               <p className="text-sm opacity-75">Spent</p>
               <p className="font-semibold">
-                ₹{(stats?.budget.spent || 0).toLocaleString()}
+                Rs {(stats?.budget.spent || 0).toLocaleString()}
               </p>
             </div>
           </div>

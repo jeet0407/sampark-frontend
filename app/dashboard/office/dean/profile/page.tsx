@@ -1,7 +1,18 @@
 'use client';
 
 import { useAuth } from '@/hooks/useAuth';
+import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/api';
 import SignatureManager from '@/app/components/SignatureManager';
+
+type Profile = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  signatureUrl: string | null;
+  createdAt: string;
+};
 
 export default function DeanProfilePage() {
   const { user, logout, isLoading } = useAuth({
@@ -9,7 +20,13 @@ export default function DeanProfilePage() {
     allowedRoles: ['DEAN_SW'],
   });
 
-  if (isLoading) {
+  const { data: profile, isLoading: profileLoading } = useQuery<Profile>({
+    queryKey: ['dean-profile'],
+    queryFn: () => apiFetch<Profile>('/office/profile'),
+    enabled: !!user,
+  });
+
+  if (isLoading || profileLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="animate-spin h-12 w-12 border-4 border-blue-500 border-t-transparent rounded-full"></div>
@@ -46,11 +63,11 @@ export default function DeanProfilePage() {
           <div className="space-y-4">
             <div>
               <label className="text-sm font-medium text-gray-500">Name</label>
-              <p className="text-gray-900">{user?.name}</p>
+              <p className="text-gray-900">{profile?.name}</p>
             </div>
             <div>
               <label className="text-sm font-medium text-gray-500">Email</label>
-              <p className="text-gray-900">{user?.email}</p>
+              <p className="text-gray-900">{profile?.email}</p>
             </div>
             <div>
               <label className="text-sm font-medium text-gray-500">Role</label>

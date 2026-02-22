@@ -282,7 +282,7 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm text-gray-900">
-                        ₹{Number(club.sponsorBudget).toLocaleString('en-IN')}
+                        Rs {Number(club.sponsorBudget).toLocaleString('en-IN')}
                       </div>
                       <div className="text-xs text-gray-500">Read-only</div>
                     </td>
@@ -306,13 +306,13 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
                         </div>
                       ) : (
                         <div className="text-sm text-gray-900">
-                          ₹{Number(club.allocatedBudget).toLocaleString('en-IN')}
+                          Rs {Number(club.allocatedBudget).toLocaleString('en-IN')}
                         </div>
                       )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm text-gray-900">
-                        ₹{Number(club.allocatedSpent).toLocaleString('en-IN')}
+                        Rs {Number(club.allocatedSpent).toLocaleString('en-IN')}
                       </div>
                       <div className="text-xs text-gray-500">Auto-updated</div>
                     </td>
@@ -324,7 +324,7 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
                             : 'text-red-600'
                         }`}
                       >
-                        ₹{allocatedRemaining.toLocaleString('en-IN')}
+                        Rs {allocatedRemaining.toLocaleString('en-IN')}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -335,7 +335,7 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
                             : 'text-red-600'
                         }`}
                       >
-                        ₹{totalAvailable.toLocaleString('en-IN')}
+                        Rs {totalAvailable.toLocaleString('en-IN')}
                       </div>
                     </td>
                     
@@ -444,11 +444,11 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
                 </p>
                 <p className="text-sm text-gray-700 mt-1">
                   <span className="font-medium">Current Allocated Budget:</span>{' '}
-                  ₹{confirmData.oldBudget.toLocaleString('en-IN')}
+                  Rs {confirmData.oldBudget.toLocaleString('en-IN')}
                 </p>
                 <p className="text-sm text-gray-700 mt-1">
                   <span className="font-medium">New Allocated Budget:</span>{' '}
-                  ₹{confirmData.newBudget.toLocaleString('en-IN')}
+                  Rs {confirmData.newBudget.toLocaleString('en-IN')}
                 </p>
               </div>
 
