@@ -300,9 +300,9 @@ export default function NewDocumentPage() {
           </div>
         </div>
 
-        {/* Section 2: Event Information */}
+        {/* Section 2: About the Event */}
         <div className="bg-white p-6 rounded-lg shadow">
-          <h2 className="text-xl font-semibold mb-4">Event Information</h2>
+          <h2 className="text-xl font-semibold mb-4">About the Event</h2>
           
           <div className="space-y-4">
             <div>
