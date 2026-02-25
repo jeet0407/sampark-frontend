@@ -2,8 +2,24 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { API_BASE_URL } from '@/lib/api';
-import axios from 'axios';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiFetch, ApiError } from '@/lib/api';
+import { useAuth } from '@/hooks/useAuth';
+
+type Profile = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  signatureUrl: string | null;
+  createdAt: string;
+  club: {
+    id: string;
+    name: string;
+    email: string;
+    isActive: boolean;
+  } | null;
+};
 
 interface Document {
   id: string;
@@ -62,58 +78,112 @@ interface Document {
 export default function DocumentDetailsPage() {
   const params = useParams();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const documentId = params.id as string;
   
-  const [document, setDocument] = useState<Document | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuth({ required: true, allowedRoles: ['STUDENT_HEAD'] });
   const [pdfUrl, setPdfUrl] = useState<string>('');
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showSignatureModal, setShowSignatureModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Fetch profile to check signature
+  const { data: profile } = useQuery<Profile>({
+    queryKey: ['student-profile'],
+    queryFn: () => apiFetch<Profile>('/student/profile'),
+    enabled: !!user,
+  });
+
+  // Fetch document data
+  const documentQuery = useQuery({
+    queryKey: ['student-document', documentId],
+    queryFn: ({ signal }) => 
+      apiFetch<Document>(`/student/documents/${documentId}`, { signal }),
+    enabled: !!documentId,
+  });
+
+  // Submit document mutation
+  const submitMutation = useMutation({
+    mutationFn: (payload: { documentId: string; selectedFacultyIds: string[]; needsDirectorSignature: boolean }) =>
+      apiFetch(`/student/documents/submit`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      setErrorMessage(null);
+      alert('Document submitted successfully!');
+      queryClient.invalidateQueries({ queryKey: ['student-document', documentId] });
+      queryClient.invalidateQueries({ queryKey: ['student-documents'] });
+    },
+    onError: (error: Error) => {
+      console.error('Error submitting document:', error);
+      const msg = error instanceof ApiError ? error.message : 'An unexpected error occurred while submitting the document.';
+      if (msg.toLowerCase().includes('signature')) {
+        setShowSignatureModal(true);
+      } else {
+        setErrorMessage(msg);
+      }
+    },
+  });
+
+  // Delete document mutation
+  const deleteMutation = useMutation({
+    mutationFn: () =>
+      apiFetch(`/student/documents/${documentId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setErrorMessage(null);
+      // Invalidate queries to refresh the document list and stats
+      queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
+      queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
+      alert('Document deleted successfully');
+      router.push('/dashboard/student');
+    },
+    onError: (error: Error) => {
+      console.error('Error deleting document:', error);
+      const msg = error instanceof ApiError ? error.message : 'An unexpected error occurred while deleting the document.';
+      setErrorMessage(msg);
+    },
+  });
+
+  // Fetch PDF blob
   useEffect(() => {
-    const loadDocument = async () => {
-      if (!documentId) return;
-      
+    if (!documentId || !documentQuery.data?.pdfUrl || deleteMutation.isPending) return;
+
+    let isCancelled = false;
+
+    const fetchPdf = async () => {
       try {
-        const response = await axios.get(`${API_BASE_URL}/student/documents/${documentId}`, { withCredentials: true });
-        setDocument(response.data);
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/student/documents/${documentId}/pdf`, {
+          credentials: 'include',
+        });
         
-        // Fetch PDF as blob and create object URL for iframe
-        if (response.data.pdfUrl) {
-          try {
-            const pdfResponse = await axios.get(
-              `${API_BASE_URL}/student/documents/${documentId}/pdf`,
-              { 
-                withCredentials: true,
-                responseType: 'blob'
-              }
-            );
-            const blob = new Blob([pdfResponse.data], { type: 'application/pdf' });
-            const objectUrl = URL.createObjectURL(blob);
-            
-            // Clean up previous blob URL if exists
-            setPdfUrl(prevUrl => {
-              if (prevUrl && prevUrl.startsWith('blob:')) {
-                URL.revokeObjectURL(prevUrl);
-              }
-              return objectUrl;
-            });
-          } catch (pdfError) {
-            console.error('Error loading PDF:', pdfError);
+        if (!response.ok) {
+          // Don't throw error if document was deleted or not found
+          if (response.status === 404 || response.status === 403) {
+            console.log('Document not accessible');
+            return;
           }
+          throw new Error('Failed to fetch PDF');
         }
         
-        setLoading(false);
+        const blob = await response.blob();
+        if (!isCancelled) {
+          const objectUrl = URL.createObjectURL(blob);
+          setPdfUrl(prevUrl => {
+            if (prevUrl && prevUrl.startsWith('blob:')) {
+              URL.revokeObjectURL(prevUrl);
+            }
+            return objectUrl;
+          });
+        }
       } catch (error) {
-        console.error('Error loading document:', error);
-        setLoading(false);
+        console.error('Error loading PDF:', error);
       }
     };
 
-    loadDocument();
+    fetchPdf();
 
-    // Cleanup on unmount or documentId change
     return () => {
+      isCancelled = true;
       setPdfUrl(prevUrl => {
         if (prevUrl && prevUrl.startsWith('blob:')) {
           URL.revokeObjectURL(prevUrl);
@@ -121,31 +191,38 @@ export default function DocumentDetailsPage() {
         return '';
       });
     };
-  }, [documentId]);
+  }, [documentId, documentQuery.data?.pdfUrl, deleteMutation.isPending]);
 
   const handleSubmit = async () => {
+    const document = documentQuery.data;
     if (!documentId || !document) return;
+
+    // Signature precheck
+    if (!profile?.signatureUrl) {
+      setShowSignatureModal(true);
+      return;
+    }
     
     if (!confirm('Are you sure you want to submit this document? Once submitted, it cannot be edited or deleted.')) {
       return;
     }
-    
-    setIsSubmitting(true);
-    try {
-      await axios.patch(
-        `${API_BASE_URL}/student/documents/${documentId}/submit`,
-        {},
-        { withCredentials: true }
-      );
-      
-      alert('Document submitted successfully!');
-      // Reload the document to show updated status
-      window.location.reload();
-    } catch (error) {
-      console.error('Error submitting document:', error);
-      alert('Error submitting document');
-      setIsSubmitting(false);
+
+    setErrorMessage(null);
+
+    // Extract faculty IDs and needsDirectorSignature from metadata
+    const facultyIds = document.metadata?.facultySignatures?.map(f => f.facultyId) || [];
+    const needsDirectorSig = document.metadata?.needsDirectorSignature || false;
+
+    if (facultyIds.length === 0) {
+      alert('No faculty signatures found. Please edit the document and add faculty signatures.');
+      return;
     }
+
+    submitMutation.mutate({
+      documentId,
+      selectedFacultyIds: facultyIds,
+      needsDirectorSignature: needsDirectorSig,
+    });
   };
 
   const handleDelete = async () => {
@@ -155,20 +232,7 @@ export default function DocumentDetailsPage() {
       return;
     }
     
-    setIsDeleting(true);
-    try {
-      await axios.delete(
-        `${API_BASE_URL}/student/documents/${documentId}`,
-        { withCredentials: true }
-      );
-      
-      alert('Document deleted successfully');
-      router.push('/dashboard/student');
-    } catch (error) {
-      console.error('Error deleting document:', error);
-      alert('Error deleting document');
-      setIsDeleting(false);
-    }
+    deleteMutation.mutate();
   };
 
   const getStatusColor = (status: string) => {
@@ -201,15 +265,36 @@ export default function DocumentDetailsPage() {
     }
   };
 
-  if (loading) {
+  if (documentQuery.isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen text-black">
-        <div className="text-lg">Loading document...</div>
+        <div className="flex flex-col items-center gap-4">
+          <svg
+            className="animate-spin h-8 w-8 text-blue-600"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              className="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              strokeWidth="4"
+              fill="none"
+            />
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            />
+          </svg>
+          <div className="text-lg text-gray-600">Loading document...</div>
+        </div>
       </div>
     );
   }
 
-  if (!document) {
+  if (documentQuery.isError || !documentQuery.data) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen">
         <div className="text-lg mb-4">Document not found</div>
@@ -223,8 +308,44 @@ export default function DocumentDetailsPage() {
     );
   }
 
+  const document = documentQuery.data;
+
   return (
     <div className="max-w-6xl mx-auto p-6 text-black">
+      {/* Signature Modal */}
+      {showSignatureModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-semibold text-red-600 mb-3">Signature Required</h3>
+            <p className="text-gray-700 mb-6">
+              You must upload your digital signature from your Profile before submitting this document.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowSignatureModal(false)}
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => router.push('/dashboard/student/profile')}
+                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+              >
+                Go to Profile
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Banner */}
+      {errorMessage && (
+        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start justify-between">
+          <p className="text-red-700">{errorMessage}</p>
+          <button onClick={() => setErrorMessage(null)} className="text-red-400 hover:text-red-600 ml-4">✕</button>
+        </div>
+      )}
+
       {/* Header */}
       <div className="mb-6">
         <button
@@ -256,17 +377,17 @@ export default function DocumentDetailsPage() {
                 </button>
                 <button
                   onClick={handleSubmit}
-                  disabled={isSubmitting}
+                  disabled={submitMutation.isPending}
                   className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-blue-400"
                 >
-                  {isSubmitting ? 'Submitting...' : 'Submit Document'}
+                  {submitMutation.isPending ? 'Submitting...' : 'Submit Document'}
                 </button>
                 <button
                   onClick={handleDelete}
-                  disabled={isDeleting}
+                  disabled={deleteMutation.isPending}
                   className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 disabled:bg-red-400"
                 >
-                  {isDeleting ? 'Deleting...' : 'Delete Draft'}
+                  {deleteMutation.isPending ? 'Deleting...' : 'Delete Draft'}
                 </button>
               </>
             )}
@@ -296,40 +417,7 @@ export default function DocumentDetailsPage() {
             </div>
           </div>
 
-          {/* Workflow Steps */}
-          <div className="bg-white p-6 rounded-lg shadow">
-            <h2 className="text-xl font-semibold mb-4">Approval Workflow</h2>
-            <div className="space-y-4">
-              {document.steps.map((step) => (
-                <div key={step.id} className="border-l-4 border-gray-300 pl-4">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="font-medium">Step {step.stepOrder}</div>
-                      <div className="text-sm text-gray-600">{step.assignedRole.replace(/_/g, ' ')}</div>
-                      {step.assignedUser && (
-                        <div className="text-sm text-gray-500 mt-1">
-                          Handled by: {step.assignedUser.name}
-                        </div>
-                      )}
-                      {step.feedback && (
-                        <div className="text-sm mt-2 p-2 bg-gray-50 rounded">
-                          <strong>Feedback:</strong> {step.feedback}
-                        </div>
-                      )}
-                    </div>
-                    <span className={`text-sm font-semibold ${getStepStatusColor(step.status)}`}>
-                      {step.status}
-                    </span>
-                  </div>
-                  {step.actedAt && (
-                    <div className="text-xs text-gray-500 mt-1">
-                      {new Date(step.actedAt).toLocaleString()}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+
         </div>
 
         {/* Right Column - PDF Viewer */}
@@ -346,7 +434,7 @@ export default function DocumentDetailsPage() {
               </div>
             ) : (
               <div className="text-center py-20">
-                <p className="text-gray-600">PDF not available</p>
+                <p className="text-gray-600">PDF loading</p>
               </div>
             )}
           </div>

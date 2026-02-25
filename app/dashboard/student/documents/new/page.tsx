@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { type FinancialItem } from '@/lib/pdf';
-import { API_BASE_URL } from '@/lib/api';
-import axios from 'axios';
+import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/hooks/useAuth';
 
 interface Faculty {
   id: string;
@@ -24,14 +25,49 @@ interface ClubData {
   totalAvailable: number;
 }
 
+interface DocumentData {
+  id: string;
+  status: string;
+  metadata?: {
+    documentNumber?: string;
+    chapterCode?: string;
+    subject?: string;
+    scheduleDate?: string;
+    scheduleDateRaw?: string;
+    eventVenue?: string;
+    eventTitle?: string;
+    eventCategory?: string;
+    briefDescription?: string;
+    objectives?: string;
+    targetAudience?: string;
+    expectedParticipants?: number;
+    judges?: string;
+    studentSignature?: {
+      name?: string;
+      rollNo?: string;
+      branch?: string;
+      mobileNo?: string;
+    };
+    officeUse?: {
+      proposedFromSponsor?: number;
+      proposedFromAllocated?: number;
+    };
+    needsDirectorSignature?: boolean;
+    financialItems?: FinancialItem[];
+    facultySignatures?: Array<{
+      facultyId: string;
+      designation: string;
+      mobileNumber: string;
+    }>;
+  };
+}
+
 export default function NewDocumentPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const editDocumentId = searchParams.get('edit'); // Get document ID from URL if editing
-  
-  const [isLoading, setIsLoading] = useState(true);
-  const [faculties, setFaculties] = useState<Faculty[]>([]);
-  const [clubData, setClubData] = useState<ClubData | null>(null);
+
+  const { user } = useAuth({ required: true, allowedRoles: ['STUDENT_HEAD'] });
 
   // Form data state
   const [formData, setFormData] = useState({
@@ -71,78 +107,83 @@ export default function NewDocumentPage() {
     }>
   >([]);
 
-  // Load faculties, club data, and document metadata if editing
+  // Inline validation errors
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Signature missing modal for submit intent
+  const [showSignatureModal, setShowSignatureModal] = useState(false);
+
+  // Fetch faculties list
+  const facultiesQuery = useQuery({
+    queryKey: ['faculties'],
+    queryFn: ({ signal }) => apiFetch<Faculty[]>('/public/faculties', { signal }),
+  });
+
+  // Fetch club data
+  const clubQuery = useQuery({
+    queryKey: ['student-club'],
+    queryFn: ({ signal }) => apiFetch<ClubData>('/student/club', { signal }),
+  });
+
+  // Fetch document data if editing
+  const documentQuery = useQuery({
+    queryKey: ['student-document', editDocumentId],
+    queryFn: ({ signal }) => 
+      apiFetch<DocumentData>(`/student/documents/${editDocumentId}`, { signal }),
+    enabled: !!editDocumentId,
+  });
+
+  // Prefill form data from loaded document during render (not in effect)
+  // React supports setState during render when gated to prevent infinite loops.
+  // See: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+  const [initializedDocId, setInitializedDocId] = useState<string | null>(null);
+  const loadedDoc = documentQuery.data;
+
+  if (loadedDoc && editDocumentId && initializedDocId !== editDocumentId) {
+    setInitializedDocId(editDocumentId);
+    if (loadedDoc.metadata) {
+      setFormData({
+        documentNumber: loadedDoc.metadata.documentNumber || '',
+        chapterCode: loadedDoc.metadata.chapterCode || '',
+        subject: loadedDoc.metadata.subject || '',
+        scheduleDate: loadedDoc.metadata.scheduleDate || '',
+        scheduleDateRaw: loadedDoc.metadata.scheduleDateRaw || '',
+        eventVenue: loadedDoc.metadata.eventVenue || '',
+        eventTitle: loadedDoc.metadata.eventTitle || '',
+        eventCategory: loadedDoc.metadata.eventCategory || '',
+        briefDescription: loadedDoc.metadata.briefDescription || '',
+        objectives: loadedDoc.metadata.objectives || '',
+        targetAudience: loadedDoc.metadata.targetAudience || '',
+        expectedParticipants: loadedDoc.metadata.expectedParticipants || 0,
+        judges: loadedDoc.metadata.judges || '',
+        studentName: loadedDoc.metadata.studentSignature?.name || '',
+        studentRollNo: loadedDoc.metadata.studentSignature?.rollNo || '',
+        studentBranch: loadedDoc.metadata.studentSignature?.branch || '',
+        studentMobileNo: loadedDoc.metadata.studentSignature?.mobileNo || '',
+        proposedFromSponsor: loadedDoc.metadata.officeUse?.proposedFromSponsor || 0,
+        proposedFromAllocated: loadedDoc.metadata.officeUse?.proposedFromAllocated || 0,
+        needsDirectorSignature: loadedDoc.metadata.needsDirectorSignature || false,
+      });
+      setFinancialItems(loadedDoc.metadata.financialItems || [{ description: '', amount: 0 }]);
+      setSelectedFaculties(loadedDoc.metadata.facultySignatures || []);
+    }
+  }
+
+  // Redirect non-draft documents (side-effect must stay in useEffect)
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const [facultiesRes, clubRes] = await Promise.all([
-          axios.get(`${API_BASE_URL}/public/faculties`),
-          axios.get(`${API_BASE_URL}/student/club`, { withCredentials: true }),
-        ]);
-        
-        setFaculties(facultiesRes.data);
-        setClubData(clubRes.data);
+    if (documentQuery.data && documentQuery.data.status !== 'DRAFT') {
+      alert('Only draft documents can be edited');
+      router.push(`/dashboard/student/documents/${editDocumentId}`);
+    }
+  }, [documentQuery.data, editDocumentId, router]);
 
-        // If editing a document, fetch its metadata from the API
-        if (editDocumentId) {
-          try {
-            const docRes = await axios.get(
-              `${API_BASE_URL}/student/documents/${editDocumentId}`,
-              { withCredentials: true }
-            );
-            
-            const doc = docRes.data;
-            
-            // Only allow editing if status is DRAFT
-            if (doc.status !== 'DRAFT') {
-              alert('Only draft documents can be edited');
-              router.push(`/dashboard/student/documents/${editDocumentId}`);
-              return;
-            }
-
-            // Load form data from document metadata
-            if (doc.metadata) {
-              setFormData({
-                documentNumber: doc.metadata.documentNumber || '',
-                chapterCode: doc.metadata.chapterCode || '',
-                subject: doc.metadata.subject || '',
-                scheduleDate: doc.metadata.scheduleDate || '',
-                scheduleDateRaw: doc.metadata.scheduleDateRaw || '',
-                eventVenue: doc.metadata.eventVenue || '',
-                eventTitle: doc.metadata.eventTitle || '',
-                eventCategory: doc.metadata.eventCategory || '',
-                briefDescription: doc.metadata.briefDescription || '',
-                objectives: doc.metadata.objectives || '',
-                targetAudience: doc.metadata.targetAudience || '',
-                expectedParticipants: doc.metadata.expectedParticipants || 0,
-                judges: doc.metadata.judges || '',
-                studentName: doc.metadata.studentSignature?.name || '',
-                studentRollNo: doc.metadata.studentSignature?.rollNo || '',
-                studentBranch: doc.metadata.studentSignature?.branch || '',
-                studentMobileNo: doc.metadata.studentSignature?.mobileNo || '',
-                proposedFromSponsor: doc.metadata.officeUse?.proposedFromSponsor || 0,
-                proposedFromAllocated: doc.metadata.officeUse?.proposedFromAllocated || 0,
-                needsDirectorSignature: doc.metadata.needsDirectorSignature || false,
-              });
-              setFinancialItems(doc.metadata.financialItems || [{ description: '', amount: 0 }]);
-              setSelectedFaculties(doc.metadata.facultySignatures || []);
-            }
-          } catch (error) {
-            console.error('Error loading document:', error);
-            alert('Error loading document for editing');
-            router.push('/dashboard/student/documents');
-          }
-        }
-
-        setIsLoading(false);
-      } catch (error) {
-        console.error('Error loading data:', error);
-        setIsLoading(false);
-      }
-    };
-
-    loadData();
-  }, [editDocumentId, router]);
+  // Show error if document query fails
+  useEffect(() => {
+    if (documentQuery.isError) {
+      alert('Error loading document for editing');
+      router.push('/dashboard/student/documents');
+    }
+  }, [documentQuery.isError, router]);
 
   const addFinancialItem = () => {
     setFinancialItems([...financialItems, { description: '', amount: 0 }]);
@@ -182,6 +223,73 @@ export default function NewDocumentPage() {
   };
 
   const handlePreview = async () => {
+    // Validate form before navigation
+    const validationErrors: Record<string, string> = {};
+
+    if (!formData.documentNumber.trim()) validationErrors.documentNumber = 'Document number is required.';
+    if (!formData.chapterCode.trim()) validationErrors.chapterCode = 'Chapter/Club code is required.';
+    if (!formData.subject.trim()) validationErrors.subject = 'Subject is required.';
+    if (!formData.scheduleDateRaw) validationErrors.scheduleDateRaw = 'Schedule date is required.';
+    if (!formData.eventVenue.trim()) validationErrors.eventVenue = 'Event venue is required.';
+    if (!formData.eventTitle.trim()) validationErrors.eventTitle = 'Event title is required.';
+    if (!formData.eventCategory.trim()) validationErrors.eventCategory = 'Event category is required.';
+    if (!formData.briefDescription.trim()) validationErrors.briefDescription = 'Brief description is required.';
+    if (!formData.objectives.trim()) validationErrors.objectives = 'Objectives are required.';
+    if (!formData.targetAudience.trim()) validationErrors.targetAudience = 'Target audience is required.';
+    if (!formData.expectedParticipants || formData.expectedParticipants <= 0) validationErrors.expectedParticipants = 'Expected participants must be greater than 0.';
+    if (!formData.judges.trim()) validationErrors.judges = 'Judges information is required.';
+
+    // Financial items
+    if (financialItems.length === 0) {
+      validationErrors.financialItems = 'At least one financial item is required.';
+    } else {
+      for (let i = 0; i < financialItems.length; i++) {
+        if (!financialItems[i].description.trim()) {
+          validationErrors[`financialItem_${i}_desc`] = `Item ${i + 1}: description is required.`;
+        }
+        if (!financialItems[i].amount || financialItems[i].amount <= 0) {
+          validationErrors[`financialItem_${i}_amt`] = `Item ${i + 1}: amount must be greater than 0.`;
+        }
+      }
+    }
+
+    // Student details
+    if (!formData.studentName.trim()) validationErrors.studentName = 'Student name is required.';
+    if (!formData.studentRollNo.trim()) validationErrors.studentRollNo = 'Roll number is required.';
+    if (!formData.studentBranch.trim()) validationErrors.studentBranch = 'Branch is required.';
+    if (!formData.studentMobileNo.trim()) {
+      validationErrors.studentMobileNo = 'Mobile number is required.';
+    } else if (!/^\d{10}$/.test(formData.studentMobileNo)) {
+      validationErrors.studentMobileNo = 'Mobile number must be exactly 10 digits.';
+    }
+
+    // Faculty selection — at least one with complete data
+    if (selectedFaculties.length === 0) {
+      validationErrors.faculty = 'Please select at least one faculty approver.';
+    } else {
+      for (let i = 0; i < selectedFaculties.length; i++) {
+        if (!selectedFaculties[i].facultyId) {
+          validationErrors[`faculty_${i}_id`] = `Faculty ${i + 1}: please select a faculty member.`;
+        }
+        if (!selectedFaculties[i].designation.trim()) {
+          validationErrors[`faculty_${i}_desg`] = `Faculty ${i + 1}: designation is required.`;
+        }
+        if (!selectedFaculties[i].mobileNumber || !/^\d{10}$/.test(selectedFaculties[i].mobileNumber)) {
+          validationErrors[`faculty_${i}_mob`] = `Faculty ${i + 1}: valid 10-digit mobile number is required.`;
+        }
+      }
+    }
+
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      // Scroll to first error
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    // DO NOT check signature — preview is allowed without signature
+
     // Temporarily save form data to sessionStorage for preview page
     const dataToSave = {
       formData,
@@ -195,13 +303,59 @@ export default function NewDocumentPage() {
     router.push('/dashboard/student/documents/preview');
   };
 
+  const isLoading = facultiesQuery.isLoading || clubQuery.isLoading || (editDocumentId && documentQuery.isLoading);
+  const isError = facultiesQuery.isError || clubQuery.isError;
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg">Loading...</div>
+        <div className="flex flex-col items-center gap-4">
+          <svg
+            className="animate-spin h-8 w-8 text-blue-600"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              className="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              strokeWidth="4"
+              fill="none"
+            />
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            />
+          </svg>
+          <div className="text-lg text-gray-600">Loading...</div>
+        </div>
       </div>
     );
   }
+
+  if (isError) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <p className="text-red-600 font-medium mb-4">❌ Failed to load required data</p>
+          <button
+            onClick={() => {
+              facultiesQuery.refetch();
+              clubQuery.refetch();
+            }}
+            className="px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors"
+          >
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const faculties = facultiesQuery.data || [];
+  const clubData = clubQuery.data || null;
 
   return (
     <div className="max-w-4xl mx-auto p-6 text-black">
@@ -209,7 +363,45 @@ export default function NewDocumentPage() {
         {editDocumentId ? 'Edit Event Document' : 'Create New Event Document'}
       </h1>
 
+      {/* Signature Missing Modal */}
+      {showSignatureModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-lg shadow-xl p-6 max-w-md mx-4">
+            <h3 className="text-lg font-semibold text-gray-900 mb-3">Signature Required</h3>
+            <p className="text-gray-700 mb-5">
+              You must upload your digital signature before submitting this document.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowSignatureModal(false)}
+                className="px-4 py-2 text-gray-600 bg-gray-100 rounded hover:bg-gray-200"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => router.push('/dashboard/student/profile')}
+                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+              >
+                Go to Profile
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <form className="space-y-6">
+        {/* Validation Error Summary */}
+        {Object.keys(errors).length > 0 && (
+          <div className="p-4 bg-red-50 border border-red-300 rounded-lg">
+            <p className="text-sm font-semibold text-red-800 mb-2">Please fix the following errors:</p>
+            <ul className="list-disc list-inside text-sm text-red-700 space-y-1">
+              {Object.values(errors).map((err, i) => (
+                <li key={i}>{err}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {/* Section 1: Basic Event Details */}
         <div className="bg-white p-6 rounded-lg shadow">
           <h2 className="text-xl font-semibold mb-4">Basic Event Details</h2>
@@ -220,11 +412,12 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.documentNumber}
-                onChange={(e) => setFormData({ ...formData, documentNumber: e.target.value })}
+                onChange={(e) => { setFormData({ ...formData, documentNumber: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.documentNumber; return n; }); }}
                 placeholder="e.g., CSI/2026/001"
-                className="w-full px-3 py-2 border rounded"
+                className={`w-full px-3 py-2 border rounded ${errors.documentNumber ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.documentNumber && <p className="text-red-500 text-xs mt-1">{errors.documentNumber}</p>}
             </div>
 
             <div>
@@ -232,11 +425,12 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.chapterCode}
-                onChange={(e) => setFormData({ ...formData, chapterCode: e.target.value })}
+                onChange={(e) => { setFormData({ ...formData, chapterCode: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.chapterCode; return n; }); }}
                 placeholder="e.g., CSI, IEEE, etc."
-                className="w-full px-3 py-2 border rounded"
+                className={`w-full px-3 py-2 border rounded ${errors.chapterCode ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.chapterCode && <p className="text-red-500 text-xs mt-1">{errors.chapterCode}</p>}
             </div>
 
             <div>
@@ -244,10 +438,11 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.subject}
-                onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, subject: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.subject; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.subject ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.subject && <p className="text-red-500 text-xs mt-1">{errors.subject}</p>}
             </div>
 
             <div>
@@ -278,10 +473,12 @@ export default function NewDocumentPage() {
                     scheduleDate: formattedDate,
                     scheduleDateRaw: e.target.value 
                   });
+                  setErrors((prev) => { const n = { ...prev }; delete n.scheduleDateRaw; return n; });
                 }}
-                className="w-full px-3 py-2 border rounded"
+                className={`w-full px-3 py-2 border rounded ${errors.scheduleDateRaw ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.scheduleDateRaw && <p className="text-red-500 text-xs mt-1">{errors.scheduleDateRaw}</p>}
               {formData.scheduleDate && (
                 <p className="text-sm text-gray-600 mt-1">Selected: {formData.scheduleDate}</p>
               )}
@@ -292,10 +489,11 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.eventVenue}
-                onChange={(e) => setFormData({ ...formData, eventVenue: e.target.value })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, eventVenue: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.eventVenue; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.eventVenue ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.eventVenue && <p className="text-red-500 text-xs mt-1">{errors.eventVenue}</p>}
             </div>
           </div>
         </div>
@@ -310,10 +508,11 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.eventTitle}
-                onChange={(e) => setFormData({ ...formData, eventTitle: e.target.value })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, eventTitle: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.eventTitle; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.eventTitle ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.eventTitle && <p className="text-red-500 text-xs mt-1">{errors.eventTitle}</p>}
             </div>
 
             <div>
@@ -321,11 +520,12 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.eventCategory}
-                onChange={(e) => setFormData({ ...formData, eventCategory: e.target.value })}
+                onChange={(e) => { setFormData({ ...formData, eventCategory: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.eventCategory; return n; }); }}
                 placeholder="e.g., Technical, Cultural, Sports, Workshop, Seminar, Competition"
-                className="w-full px-3 py-2 border rounded"
+                className={`w-full px-3 py-2 border rounded ${errors.eventCategory ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.eventCategory && <p className="text-red-500 text-xs mt-1">{errors.eventCategory}</p>}
             </div>
 
             <div>
@@ -334,12 +534,13 @@ export default function NewDocumentPage() {
               </label>
               <textarea
                 value={formData.briefDescription}
-                onChange={(e) => setFormData({ ...formData, briefDescription: e.target.value })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, briefDescription: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.briefDescription; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.briefDescription ? 'border-red-500' : ''}`}
                 rows={3}
                 maxLength={500}
                 required
               />
+              {errors.briefDescription && <p className="text-red-500 text-xs mt-1">{errors.briefDescription}</p>}
             </div>
 
             <div>
@@ -348,12 +549,13 @@ export default function NewDocumentPage() {
               </label>
               <textarea
                 value={formData.objectives}
-                onChange={(e) => setFormData({ ...formData, objectives: e.target.value })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, objectives: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.objectives; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.objectives ? 'border-red-500' : ''}`}
                 rows={3}
                 maxLength={500}
                 required
               />
+              {errors.objectives && <p className="text-red-500 text-xs mt-1">{errors.objectives}</p>}
             </div>
 
             <div>
@@ -361,11 +563,12 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.targetAudience}
-                onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value })}
+                onChange={(e) => { setFormData({ ...formData, targetAudience: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.targetAudience; return n; }); }}
                 placeholder="e.g., All students, 1st year students, etc."
-                className="w-full px-3 py-2 border rounded"
+                className={`w-full px-3 py-2 border rounded ${errors.targetAudience ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.targetAudience && <p className="text-red-500 text-xs mt-1">{errors.targetAudience}</p>}
             </div>
 
             <div>
@@ -373,11 +576,12 @@ export default function NewDocumentPage() {
               <input
                 type="number"
                 value={formData.expectedParticipants}
-                onChange={(e) => setFormData({ ...formData, expectedParticipants: parseInt(e.target.value) || 0 })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, expectedParticipants: parseInt(e.target.value) || 0 }); setErrors((prev) => { const n = { ...prev }; delete n.expectedParticipants; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.expectedParticipants ? 'border-red-500' : ''}`}
                 min="0"
                 required
               />
+              {errors.expectedParticipants && <p className="text-red-500 text-xs mt-1">{errors.expectedParticipants}</p>}
             </div>
 
             <div>
@@ -386,12 +590,13 @@ export default function NewDocumentPage() {
               </label>
               <textarea
                 value={formData.judges}
-                onChange={(e) => setFormData({ ...formData, judges: e.target.value })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, judges: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.judges; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.judges ? 'border-red-500' : ''}`}
                 rows={3}
                 placeholder="List judges with their designations and affiliations"
                 required
               />
+              {errors.judges && <p className="text-red-500 text-xs mt-1">{errors.judges}</p>}
             </div>
           </div>
         </div>
@@ -399,43 +604,53 @@ export default function NewDocumentPage() {
         {/* Section 3: Financial Proposal */}
         <div className="bg-white p-6 rounded-lg shadow">
           <h2 className="text-xl font-semibold mb-4">Financial Proposal</h2>
+          {errors.financialItems && <p className="text-red-500 text-sm mb-3">{errors.financialItems}</p>}
           
           <div className="space-y-3">
             {financialItems.map((item, index) => (
-              <div key={index} className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Item description"
-                  value={item.description}
-                  onChange={(e) => updateFinancialItem(index, 'description', e.target.value)}
-                  className="flex-1 px-3 py-2 border rounded"
-                  required
-                />
-                <input
-                  type="number"
-                  placeholder="Amount"
-                  value={item.amount}
-                  onChange={(e) => {
-                    const value = parseFloat(e.target.value) || 0;
-                    if (value < 0) {
-                      alert('Amount cannot be negative');
-                      return;
-                    }
-                    updateFinancialItem(index, 'amount', value);
-                  }}
-                  className="w-32 px-3 py-2 border rounded"
-                  min="0"
-                  required
-                />
-                {financialItems.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeFinancialItem(index)}
-                    className="px-3 py-2 bg-red-500 text-white rounded hover:bg-red-600"
-                  >
-                    Remove
-                  </button>
-                )}
+              <div key={index}>
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      placeholder="Item description"
+                      value={item.description}
+                      onChange={(e) => { updateFinancialItem(index, 'description', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n[`financialItem_${index}_desc`]; delete n.financialItems; return n; }); }}
+                      className={`w-full px-3 py-2 border rounded ${errors[`financialItem_${index}_desc`] ? 'border-red-500' : ''}`}
+                      required
+                    />
+                    {errors[`financialItem_${index}_desc`] && <p className="text-red-500 text-xs mt-1">{errors[`financialItem_${index}_desc`]}</p>}
+                  </div>
+                  <div className="w-32">
+                    <input
+                      type="number"
+                      placeholder="Amount"
+                      value={item.amount}
+                      onChange={(e) => {
+                        const value = parseFloat(e.target.value) || 0;
+                        if (value < 0) {
+                          alert('Amount cannot be negative');
+                          return;
+                        }
+                        updateFinancialItem(index, 'amount', value);
+                        setErrors((prev) => { const n = { ...prev }; delete n[`financialItem_${index}_amt`]; delete n.financialItems; return n; });
+                      }}
+                      className={`w-full px-3 py-2 border rounded ${errors[`financialItem_${index}_amt`] ? 'border-red-500' : ''}`}
+                      min="0"
+                      required
+                    />
+                    {errors[`financialItem_${index}_amt`] && <p className="text-red-500 text-xs mt-1">{errors[`financialItem_${index}_amt`]}</p>}
+                  </div>
+                  {financialItems.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeFinancialItem(index)}
+                      className="px-3 py-2 bg-red-500 text-white rounded hover:bg-red-600"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -463,10 +678,11 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.studentName}
-                onChange={(e) => setFormData({ ...formData, studentName: e.target.value })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, studentName: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.studentName; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.studentName ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.studentName && <p className="text-red-500 text-xs mt-1">{errors.studentName}</p>}
             </div>
 
             <div>
@@ -474,10 +690,11 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.studentRollNo}
-                onChange={(e) => setFormData({ ...formData, studentRollNo: e.target.value })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, studentRollNo: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.studentRollNo; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.studentRollNo ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.studentRollNo && <p className="text-red-500 text-xs mt-1">{errors.studentRollNo}</p>}
             </div>
 
             <div>
@@ -485,10 +702,11 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.studentBranch}
-                onChange={(e) => setFormData({ ...formData, studentBranch: e.target.value })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, studentBranch: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.studentBranch; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.studentBranch ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.studentBranch && <p className="text-red-500 text-xs mt-1">{errors.studentBranch}</p>}
             </div>
 
             <div>
@@ -496,10 +714,11 @@ export default function NewDocumentPage() {
               <input
                 type="tel"
                 value={formData.studentMobileNo}
-                onChange={(e) => setFormData({ ...formData, studentMobileNo: e.target.value })}
-                className="w-full px-3 py-2 border rounded"
+                onChange={(e) => { setFormData({ ...formData, studentMobileNo: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.studentMobileNo; return n; }); }}
+                className={`w-full px-3 py-2 border rounded ${errors.studentMobileNo ? 'border-red-500' : ''}`}
                 required
               />
+              {errors.studentMobileNo && <p className="text-red-500 text-xs mt-1">{errors.studentMobileNo}</p>}
             </div>
           </div>
         </div>
@@ -507,6 +726,7 @@ export default function NewDocumentPage() {
         {/* Section 5: Faculty Signatures */}
         <div className="bg-white p-6 rounded-lg shadow">
           <h2 className="text-xl font-semibold mb-4">Faculty Signatures</h2>
+          {errors.faculty && <p className="text-red-500 text-sm mb-3">{errors.faculty}</p>}
           
           <div className="space-y-4">
             {selectedFaculties.map((sf, index) => {
