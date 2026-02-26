@@ -1,9 +1,11 @@
 'use client';
 
 import { useAuth } from '@/hooks/useAuth';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
 import Link from 'next/link';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 type DashboardStats = {
   documents: {
@@ -62,6 +64,28 @@ export default function StudentDashboard() {
     required: true,
     allowedRoles: ['STUDENT_HEAD'],
   });
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  
+  // Derive toast state from URL params to avoid cascading setState in useEffect
+  const showDeletedToast = searchParams.get('deleted') === 'true';
+
+  // Handle side effects when toast is shown
+  useEffect(() => {
+    if (showDeletedToast) {
+      // Invalidate queries to refresh the document list and stats
+      queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
+      queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
+      
+      // Clear URL param after a short delay
+      const clearParamTimer = setTimeout(() => {
+        router.replace('/dashboard/student');
+      }, 100);
+      
+      return () => clearTimeout(clearParamTimer);
+    }
+  }, [showDeletedToast, router, queryClient]);
 
   // Fetch profile to get name and club info
   const { data: profile } = useQuery({
@@ -96,6 +120,18 @@ export default function StudentDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* Toast Notification */}
+      {showDeletedToast && (
+        <div className="fixed top-4 right-4 z-50 animate-slide-in">
+          <div className="bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3">
+            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+            </svg>
+            <span>Document deleted successfully</span>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

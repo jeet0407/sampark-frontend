@@ -229,7 +229,18 @@ export default function NewDocumentPage() {
     if (!formData.documentNumber.trim()) validationErrors.documentNumber = 'Document number is required.';
     if (!formData.chapterCode.trim()) validationErrors.chapterCode = 'Chapter/Club code is required.';
     if (!formData.subject.trim()) validationErrors.subject = 'Subject is required.';
-    if (!formData.scheduleDateRaw) validationErrors.scheduleDateRaw = 'Schedule date is required.';
+    if (!formData.scheduleDateRaw) {
+      validationErrors.scheduleDateRaw = 'Schedule date is required.';
+    } else {
+      const selectedDate = new Date(formData.scheduleDateRaw + 'T00:00:00');
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const minDate = new Date(today);
+      minDate.setDate(minDate.getDate() + 15);
+      if (selectedDate < minDate) {
+        validationErrors.scheduleDateRaw = 'Event date must be at least 15 days from today.';
+      }
+    }
     if (!formData.eventVenue.trim()) validationErrors.eventVenue = 'Event venue is required.';
     if (!formData.eventTitle.trim()) validationErrors.eventTitle = 'Event title is required.';
     if (!formData.eventCategory.trim()) validationErrors.eventCategory = 'Event category is required.';
@@ -459,6 +470,19 @@ export default function NewDocumentPage() {
                 }
                 onChange={(e) => {
                   const selectedDate = new Date(e.target.value + 'T00:00:00');
+                  
+                  // Validate: must be at least 15 days from today
+                  const today = new Date();
+                  today.setHours(0, 0, 0, 0);
+                  const minDate = new Date(today);
+                  minDate.setDate(minDate.getDate() + 15);
+                  
+                  if (selectedDate < minDate) {
+                    setErrors((prev) => ({ ...prev, scheduleDateRaw: 'Event date must be at least 15 days from today.' }));
+                    setFormData({ ...formData, scheduleDate: '', scheduleDateRaw: e.target.value });
+                    return;
+                  }
+                  
                   const day = selectedDate.toLocaleDateString('en-US', { weekday: 'long' });
                   const dateNum = selectedDate.getDate();
                   const suffix = 

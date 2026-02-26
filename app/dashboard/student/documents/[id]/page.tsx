@@ -130,12 +130,8 @@ export default function DocumentDetailsPage() {
     mutationFn: () =>
       apiFetch(`/student/documents/${documentId}`, { method: 'DELETE' }),
     onSuccess: () => {
-      setErrorMessage(null);
-      // Invalidate queries to refresh the document list and stats
-      queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
-      queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
-      alert('Document deleted successfully');
-      router.push('/dashboard/student');
+      // Redirect immediately to prevent API errors on deleted document
+      router.push('/dashboard/student?deleted=true');
     },
     onError: (error: Error) => {
       console.error('Error deleting document:', error);
@@ -201,6 +197,22 @@ export default function DocumentDetailsPage() {
     if (!profile?.signatureUrl) {
       setShowSignatureModal(true);
       return;
+    }
+
+    // Date precheck: event must still be at least 15 days away
+    const rawDate = (document.metadata as Record<string, unknown>)?.scheduleDateRaw as string | undefined;
+    if (rawDate) {
+      const eventDate = new Date(rawDate + 'T00:00:00');
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const minDate = new Date(today);
+      minDate.setDate(minDate.getDate() + 15);
+      if (eventDate < minDate) {
+        setErrorMessage(
+          'The event date is less than 15 days away. Please edit the document and select a date at least 15 days from today.'
+        );
+        return;
+      }
     }
     
     if (!confirm('Are you sure you want to submit this document? Once submitted, it cannot be edited or deleted.')) {
@@ -417,7 +429,49 @@ export default function DocumentDetailsPage() {
             </div>
           </div>
 
-
+          {/* Approval Workflow - only shown for non-draft documents */}
+          {document.status !== 'DRAFT' && document.steps.length > 0 && (
+            <div className="bg-white p-6 rounded-lg shadow">
+              <h2 className="text-xl font-semibold mb-4">Approval Workflow</h2>
+              <div className="space-y-3">
+                {document.steps.map((step, index) => (
+                  <div key={step.id} className="flex items-start gap-3 pb-3 border-b last:border-b-0">
+                    <div className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-gray-200 text-gray-700">
+                      {index + 1}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-medium text-sm text-gray-900 truncate">
+                          {step.assignedUser?.name || step.assignedRole}
+                        </p>
+                        <span className={`px-2 py-1 text-xs font-medium rounded-full whitespace-nowrap ${
+                          step.status === 'APPROVED' ? 'bg-green-100 text-green-700' :
+                          step.status === 'REJECTED' ? 'bg-red-100 text-red-700' :
+                          step.status === 'SKIPPED_ON_LEAVE' ? 'bg-yellow-100 text-yellow-700' :
+                          'bg-gray-100 text-gray-700'
+                        }`}>
+                          {step.status === 'SKIPPED_ON_LEAVE' ? 'SKIPPED' : step.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {step.assignedRole}
+                      </p>
+                      {step.feedback && (
+                        <p className="text-xs text-gray-600 mt-1 italic">
+                          {step.feedback}
+                        </p>
+                      )}
+                      {step.actedAt && (
+                        <p className="text-xs text-gray-400 mt-1">
+                          {new Date(step.actedAt).toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Column - PDF Viewer */}
