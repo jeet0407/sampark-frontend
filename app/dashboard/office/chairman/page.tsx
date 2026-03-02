@@ -3,8 +3,6 @@
 import { useAuth } from '@/hooks/useAuth';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
-import DashboardStats from '@/app/components/DashboardStats';
-import ClubsTable from '@/app/components/ClubsTable';
 import Link from 'next/link';
 
 type Profile = {
@@ -26,13 +24,19 @@ type PendingDocument = {
     currentStep: number;
     pdfUrl: string;
     createdAt: string;
+    metadata?: {
+      eventTitle?: string;
+      scheduleDate?: string;
+      scheduleDateRaw?: string;
+      [key: string]: unknown;
+    };
     club: { id: string; name: string };
     createdBy: { id: string; name: string };
   };
 };
 
 export default function ChairmanDashboard() {
-  const { user, logout, isLoading } = useAuth({
+  const { user, isLoading } = useAuth({
     required: true,
     allowedRoles: ['CHAIRMAN_F_SW'],
   });
@@ -51,7 +55,7 @@ export default function ChairmanDashboard() {
 
   if (isLoading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="flex items-center justify-center py-12">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto"></div>
           <p className="mt-4 text-gray-600">Loading...</p>
@@ -62,16 +66,9 @@ export default function ChairmanDashboard() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6 px-4 py-3 bg-indigo-600 text-white rounded-lg shadow">
-        <div>
-          <h1 className="text-2xl font-bold">Chairman Faculty & Student Welfare</h1>
-        </div>
-        <button
-          onClick={logout}
-          className="px-4 py-2 bg-white text-indigo-600 rounded-md hover:bg-gray-100 transition-colors font-medium"
-        >
-          Logout
-        </button>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+        <p className="text-sm text-gray-500 mt-1">Welcome back{profile ? `, ${profile.name}` : ''}</p>
       </div>
 
       {/* Signature Upload Warning */}
@@ -101,8 +98,42 @@ export default function ChairmanDashboard() {
         </div>
       )}
 
+      {/* Upcoming Events Table */}
+      {pendingDocs && pendingDocs.length > 0 && (
+        <div className="bg-white rounded-lg shadow mb-6">
+          <div className="px-6 py-4 border-b">
+            <h2 className="text-lg font-semibold text-gray-900">Proposed Dates for Events</h2>
+            <p className="text-sm text-gray-500">Events from pending documents awaiting your approval</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Club Name</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Event Name</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Event Date</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {pendingDocs.map((item) => (
+                  <tr key={item.stepId || item.document.id} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.document.club.name}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{item.document.metadata?.eventTitle || item.document.title}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                      {item.document.metadata?.scheduleDateRaw
+                        ? new Date(item.document.metadata.scheduleDateRaw + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                        : item.document.metadata?.scheduleDate || '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Pending Documents */}
-      <div className="bg-white rounded-lg shadow mb-6">
+      <div className="bg-white rounded-lg shadow">
         <div className="px-6 py-4 border-b">
           <h2 className="text-lg font-semibold text-gray-900">Pending Documents</h2>
           <p className="text-sm text-gray-500">Documents waiting for your approval</p>
@@ -119,7 +150,7 @@ export default function ChairmanDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-medium text-gray-900">{item.document.title}</h3>
-                    <p className="text-sm text-gray-500">From: {item.document.club.name} • Created by: {item.document.createdBy.name}</p>
+                    <p className="text-sm text-gray-500">From: {item.document.club.name} &bull; Created by: {item.document.createdBy.name}</p>
                     <p className="text-xs text-gray-400 mt-1">{new Date(item.document.createdAt).toLocaleDateString()}</p>
                   </div>
                   <div className="flex items-center gap-3">
@@ -132,32 +163,13 @@ export default function ChairmanDashboard() {
           </div>
         ) : (
           <div className="p-8 text-center">
+            <svg className="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
             <p className="text-gray-500">No pending documents</p>
+            <p className="text-sm text-gray-400 mt-1">All caught up!</p>
           </div>
         )}
-      </div>
-
-      <DashboardStats />
-
-      <div className="bg-white rounded-lg shadow p-6 mb-6">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">Clubs Management</h2>
-        <p className="text-sm text-gray-600 mb-4">
-          Monitor all clubs and their budget allocations
-        </p>
-        <ClubsTable canEdit={false} />
-      </div>
-
-      {/* Quick Links */}
-      <div className="mt-6">
-        <Link
-          href="/dashboard/office/chairman/profile"
-          className="block p-4 bg-white rounded-lg shadow border hover:shadow-md transition-shadow"
-        >
-          <h3 className="font-semibold text-gray-900">Manage Signature</h3>
-          <p className="text-sm text-gray-500 mt-1">
-            Upload or update your signature
-          </p>
-        </Link>
       </div>
     </div>
   );

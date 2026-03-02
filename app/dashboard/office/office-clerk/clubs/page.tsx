@@ -1,0 +1,29 @@
+'use client';
+
+import { useAuth } from '@/hooks/useAuth';
+import ClubsTable from '@/app/components/ClubsTable';
+
+export default function OfficeClerkClubsPage() {
+  const { user, isLoading } = useAuth({
+    required: true,
+    allowedRoles: ['OFFICE_CLERK'],
+  });
+
+  if (isLoading || !user) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Clubs Information</h1>
+        <p className="text-sm text-gray-500 mt-1">View all clubs and their budget information</p>
+      </div>
+      <ClubsTable canEdit={false} />
+    </div>
+  );
+}

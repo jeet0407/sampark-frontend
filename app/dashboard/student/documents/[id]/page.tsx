@@ -476,7 +476,7 @@ export default function DocumentDetailsPage() {
                   return rejectedIdx >= 0 ? document.steps.slice(0, rejectedIdx + 1) : document.steps;
                 })().map((step, index) => (
                   <div key={step.id} className="flex items-start gap-3 pb-3 border-b last:border-b-0">
-                    <div className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-gray-200 text-gray-700">
+                    <div className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-gray-200 text-gray-700">
                       {index + 1}
                     </div>
                     <div className="flex-1 min-w-0">

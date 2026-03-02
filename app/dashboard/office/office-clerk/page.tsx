@@ -3,8 +3,6 @@
 import { useAuth } from '@/hooks/useAuth';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
-import DashboardStats from '@/app/components/DashboardStats';
-import ClubsTable from '@/app/components/ClubsTable';
 import Link from 'next/link';
 
 type Profile = {
@@ -32,7 +30,7 @@ type PendingDocument = {
 };
 
 export default function OfficeClerkDashboard() {
-  const { user, logout, isLoading } = useAuth({
+  const { user, isLoading } = useAuth({
     required: true,
     allowedRoles: ['OFFICE_CLERK'],
   });
@@ -51,7 +49,7 @@ export default function OfficeClerkDashboard() {
 
   if (isLoading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="flex items-center justify-center py-12">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
           <p className="mt-4 text-gray-600">Loading...</p>
@@ -62,15 +60,9 @@ export default function OfficeClerkDashboard() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6 px-4 py-3 bg-blue-500 text-white rounded-lg shadow">
-        <div>
-          <h1 className="text-2xl font-bold">Office Clerk Dashboard</h1></div>
-        <button
-          onClick={logout}
-          className="px-4 py-2 bg-white text-blue-600 rounded-md hover:bg-gray-100 transition-colors font-medium"
-        >
-          Logout
-        </button>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+        <p className="text-sm text-gray-500 mt-1">Welcome back{profile ? `, ${profile.name}` : ''}</p>
       </div>
 
       {/* Signature Upload Warning */}
@@ -101,7 +93,7 @@ export default function OfficeClerkDashboard() {
       )}
 
       {/* Pending Documents */}
-      <div className="bg-white rounded-lg shadow mb-6">
+      <div className="bg-white rounded-lg shadow">
         <div className="px-6 py-4 border-b">
           <h2 className="text-lg font-semibold text-gray-900">Pending Documents</h2>
           <p className="text-sm text-gray-500">Documents waiting for your approval</p>
@@ -118,7 +110,7 @@ export default function OfficeClerkDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-medium text-gray-900">{item.document.title}</h3>
-                    <p className="text-sm text-gray-500">From: {item.document.club.name} • Created by: {item.document.createdBy.name}</p>
+                    <p className="text-sm text-gray-500">From: {item.document.club.name} &bull; Created by: {item.document.createdBy.name}</p>
                     <p className="text-xs text-gray-400 mt-1">{new Date(item.document.createdAt).toLocaleDateString()}</p>
                   </div>
                   <div className="flex items-center gap-3">
@@ -131,32 +123,13 @@ export default function OfficeClerkDashboard() {
           </div>
         ) : (
           <div className="p-8 text-center">
+            <svg className="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
             <p className="text-gray-500">No pending documents</p>
+            <p className="text-sm text-gray-400 mt-1">All caught up!</p>
           </div>
         )}
-      </div>
-
-      <DashboardStats />
-
-      <div className="bg-white rounded-lg shadow p-6 mb-6">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">Clubs Information</h2>
-        <p className="text-sm text-gray-600 mb-4">
-          View all clubs and their budget information
-        </p>
-        <ClubsTable canEdit={false} />
-      </div>
-
-      {/* Quick Links */}
-      <div className="mt-6">
-        <Link
-          href="/dashboard/office/office-clerk/profile"
-          className="block p-4 bg-white rounded-lg shadow border hover:shadow-md transition-shadow"
-        >
-          <h3 className="font-semibold text-gray-900">Manage Signature</h3>
-          <p className="text-sm text-gray-500 mt-1">
-            Upload or update your signature
-          </p>
-        </Link>
       </div>
     </div>
   );

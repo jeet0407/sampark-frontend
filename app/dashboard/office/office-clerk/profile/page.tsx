@@ -15,7 +15,7 @@ type Profile = {
 };
 
 export default function OfficeClerkProfilePage() {
-  const { user, logout, isLoading } = useAuth({
+  const { user, isLoading } = useAuth({
     required: true,
     allowedRoles: ['OFFICE_CLERK'],
   });
@@ -28,35 +28,20 @@ export default function OfficeClerkProfilePage() {
 
   if (isLoading || profileLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="flex items-center justify-center py-12">
         <div className="animate-spin h-12 w-12 border-4 border-blue-500 border-t-transparent rounded-full"></div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Profile</h1>
-              <p className="text-sm text-gray-500 mt-1">
-                Manage your profile and signature
-              </p>
-            </div>
-            <button
-              onClick={logout}
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-      </header>
+    <div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Profile</h1>
+        <p className="text-sm text-gray-500 mt-1">Manage your profile and signature</p>
+      </div>
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Profile Information */}
+      <div className="max-w-4xl">
         <div className="bg-white rounded-xl shadow-sm border p-6 mb-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">
             Profile Information
@@ -77,12 +62,11 @@ export default function OfficeClerkProfilePage() {
           </div>
         </div>
 
-        {/* Signature Management */}
         <SignatureManager 
           endpoint="/office/signature"
           queryKey={['office-clerk-signature']}
         />
-      </main>
+      </div>
     </div>
   );
 }

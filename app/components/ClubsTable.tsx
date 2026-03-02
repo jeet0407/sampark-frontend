@@ -12,6 +12,8 @@ type Club = {
   sponsorBudget: number;
   allocatedBudget: number;
   allocatedSpent: number;
+  lockedSponsor: number;
+  lockedAllocated: number;
   createdAt: string;
   loginUser?: {
     id: string;
@@ -239,6 +241,12 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
                   Allocated Spent
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Locked (Sponsor)
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Locked (Allocated)
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Allocated Remaining
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -255,9 +263,9 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
             <tbody className="bg-white divide-y divide-gray-200">
               {clubs.map((club) => {
                 const allocatedRemaining =
-                  Number(club.allocatedBudget) - Number(club.allocatedSpent);
+                  Number(club.allocatedBudget) - Number(club.allocatedSpent) - Number(club.lockedAllocated);
                 const totalAvailable =
-                  Number(club.sponsorBudget) + allocatedRemaining;
+                  Number(club.sponsorBudget) - Number(club.lockedSponsor) + allocatedRemaining;
 
                 return (
                   <tr key={club.id} className="hover:bg-gray-50">
@@ -315,6 +323,22 @@ export default function ClubsTable({ canEdit = false }: ClubsTableProps) {
                         Rs {Number(club.allocatedSpent).toLocaleString('en-IN')}
                       </div>
                       <div className="text-xs text-gray-500">Auto-updated</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className={`text-sm font-medium ${Number(club.lockedSponsor) > 0 ? 'text-amber-700' : 'text-gray-400'}`}>
+                        Rs {Number(club.lockedSponsor).toLocaleString('en-IN')}
+                      </div>
+                      {Number(club.lockedSponsor) > 0 && (
+                        <div className="text-xs text-amber-500">Reserved</div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className={`text-sm font-medium ${Number(club.lockedAllocated) > 0 ? 'text-amber-700' : 'text-gray-400'}`}>
+                        Rs {Number(club.lockedAllocated).toLocaleString('en-IN')}
+                      </div>
+                      {Number(club.lockedAllocated) > 0 && (
+                        <div className="text-xs text-amber-500">Reserved</div>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div

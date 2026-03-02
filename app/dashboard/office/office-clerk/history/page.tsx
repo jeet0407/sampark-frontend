@@ -43,7 +43,7 @@ export default function OfficeClerkHistory() {
 
   if (isLoading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50">
+      <div className="flex items-center justify-center py-12">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto"></div>
           <p className="mt-4 text-neutral-500">Loading...</p>
@@ -62,30 +62,13 @@ export default function OfficeClerkHistory() {
   const rejectedCount = history?.filter((i) => i.status === 'REJECTED').length ?? 0;
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-black">
-      <header className="bg-black text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-4">
-            <div className="flex items-center gap-4">
-              <Link
-                href="/dashboard/office/office-clerk"
-                className="text-neutral-400 hover:text-white transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-                </svg>
-              </Link>
-              <div>
-                <p className="text-xs tracking-widest uppercase text-neutral-400">Office Clerk</p>
-                <h1 className="text-xl font-bold">Document History</h1>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Document History</h1>
+        <p className="text-sm text-gray-500 mt-1">View your past document actions</p>
+      </div>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-3 gap-4 mb-6">
           <div className="p-4 bg-white rounded-xl border border-neutral-200">
             <p className="text-xs text-neutral-500 font-medium uppercase tracking-wide">Total</p>
             <p className="text-2xl font-bold mt-1">{history?.length ?? 0}</p>
@@ -163,8 +146,7 @@ export default function OfficeClerkHistory() {
           )}
           <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
         </div>
-      </main>
-    </div>
+      </div>
   );
 }
 
