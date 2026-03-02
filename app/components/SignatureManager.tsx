@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {  apiFetch, API_BASE_URL } from '@/lib/api';
 import { useState } from 'react';
+import { validateImageFile } from '@/lib/sanitize';
 
 type SignatureResponse = {
   signatureUrl: string;
@@ -15,9 +16,10 @@ const MAX_HEIGHT = 200;
 interface SignatureManagerProps {
   endpoint: string; // e.g., '/faculty/signature'
   queryKey: string[]; // e.g., ['faculty-signature']
+  invalidateOnSuccess?: string[][]; // additional query keys to invalidate on upload success
 }
 
-export default function SignatureManager({ endpoint, queryKey }: SignatureManagerProps) {
+export default function SignatureManager({ endpoint, queryKey, invalidateOnSuccess }: SignatureManagerProps) {
   const queryClient = useQueryClient();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -49,6 +51,12 @@ export default function SignatureManager({ endpoint, queryKey }: SignatureManage
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
+      // Invalidate additional queries (e.g., profile queries so dashboard updates)
+      if (invalidateOnSuccess) {
+        invalidateOnSuccess.forEach((key) => {
+          queryClient.invalidateQueries({ queryKey: key });
+        });
+      }
       setSelectedFile(null);
       setPreview(null);
       setUploadError(null);
@@ -109,8 +117,11 @@ export default function SignatureManager({ endpoint, queryKey }: SignatureManage
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!['image/png', 'image/jpeg', 'image/jpg', 'image/webp'].includes(file.type)) {
-      setUploadError('Only PNG, JPG, JPEG, and WEBP images are allowed');
+    // Validate image file (MIME type, extension, and magic bytes)
+    const validation = await validateImageFile(file);
+    if (!validation.valid) {
+      setUploadError(validation.error || 'Invalid image file');
+      e.target.value = ''; // Reset file input
       return;
     }
 
@@ -224,7 +235,7 @@ export default function SignatureManager({ endpoint, queryKey }: SignatureManage
       <div className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            {signatureData?.hasSignature ? 'Upload New Signature' : 'Upload Signature'}
+            {signatureData?.hasSignature ? 'Update Signature' : 'Upload Signature'}
           </label>
           <input
             type="file"

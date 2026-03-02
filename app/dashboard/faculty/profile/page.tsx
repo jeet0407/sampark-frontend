@@ -79,6 +79,7 @@ export default function FacultyProfilePage() {
         <SignatureManager 
           endpoint="/faculty/signature"
           queryKey={['faculty-signature']}
+          invalidateOnSuccess={[['faculty-profile']]}
         />
       </main>
     </div>

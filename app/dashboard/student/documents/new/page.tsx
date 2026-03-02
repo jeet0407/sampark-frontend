@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type FinancialItem } from '@/lib/pdf';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { sanitizeText, sanitizeFormData } from '@/lib/sanitize';
 
 interface Faculty {
   id: string;
@@ -66,6 +67,7 @@ export default function NewDocumentPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const editDocumentId = searchParams.get('edit'); // Get document ID from URL if editing
+  const fromPreview = searchParams.get('fromPreview') === 'true';
 
   const { user } = useAuth({ required: true, allowedRoles: ['STUDENT_HEAD'] });
 
@@ -137,6 +139,8 @@ export default function NewDocumentPage() {
   // React supports setState during render when gated to prevent infinite loops.
   // See: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
   const [initializedDocId, setInitializedDocId] = useState<string | null>(null);
+  const [initializedFromPreview, setInitializedFromPreview] = useState(false);
+  const [sessionEditDocId, setSessionEditDocId] = useState<string | null>(null);
   const loadedDoc = documentQuery.data;
 
   if (loadedDoc && editDocumentId && initializedDocId !== editDocumentId) {
@@ -169,10 +173,58 @@ export default function NewDocumentPage() {
     }
   }
 
-  // Redirect non-draft documents (side-effect must stay in useEffect)
+  // Restore form data from sessionStorage when coming back from preview
+  if (fromPreview && !editDocumentId && !initializedFromPreview) {
+    const savedPreview = typeof window !== 'undefined' ? sessionStorage.getItem('previewDocumentData') : null;
+    if (savedPreview) {
+      try {
+        const parsed = JSON.parse(savedPreview);
+        setInitializedFromPreview(true);
+        if (parsed.formData) {
+          setFormData({
+            documentNumber: parsed.formData.documentNumber || '',
+            chapterCode: parsed.formData.chapterCode || '',
+            subject: parsed.formData.subject || '',
+            scheduleDate: parsed.formData.scheduleDate || '',
+            scheduleDateRaw: parsed.formData.scheduleDateRaw || '',
+            eventVenue: parsed.formData.eventVenue || '',
+            eventTitle: parsed.formData.eventTitle || '',
+            eventCategory: parsed.formData.eventCategory || '',
+            briefDescription: parsed.formData.briefDescription || '',
+            objectives: parsed.formData.objectives || '',
+            targetAudience: parsed.formData.targetAudience || '',
+            expectedParticipants: parsed.formData.expectedParticipants || 0,
+            judges: parsed.formData.judges || '',
+            studentName: parsed.formData.studentName || '',
+            studentRollNo: parsed.formData.studentRollNo || '',
+            studentBranch: parsed.formData.studentBranch || '',
+            studentMobileNo: parsed.formData.studentMobileNo || '',
+            proposedFromSponsor: parsed.formData.proposedFromSponsor || 0,
+            proposedFromAllocated: parsed.formData.proposedFromAllocated || 0,
+            needsDirectorSignature: parsed.formData.needsDirectorSignature || false,
+          });
+          setFinancialItems(parsed.financialItems || [{ description: '', amount: 0 }]);
+          setSelectedFaculties(parsed.selectedFaculties || []);
+          if (parsed.editDocumentId) {
+            setSessionEditDocId(parsed.editDocumentId);
+          }
+        }
+      } catch {
+        setInitializedFromPreview(true);
+      }
+    } else {
+      setInitializedFromPreview(true);
+    }
+  }
+
+  // Redirect non-editable documents (side-effect must stay in useEffect)
   useEffect(() => {
-    if (documentQuery.data && documentQuery.data.status !== 'DRAFT') {
-      alert('Only draft documents can be edited');
+    if (
+      documentQuery.data &&
+      documentQuery.data.status !== 'DRAFT' &&
+      documentQuery.data.status !== 'PREVIEW'
+    ) {
+      alert('Only draft or preview documents can be edited');
       router.push(`/dashboard/student/documents/${editDocumentId}`);
     }
   }, [documentQuery.data, editDocumentId, router]);
@@ -181,7 +233,7 @@ export default function NewDocumentPage() {
   useEffect(() => {
     if (documentQuery.isError) {
       alert('Error loading document for editing');
-      router.push('/dashboard/student/documents');
+      router.push('/dashboard/student');
     }
   }, [documentQuery.isError, router]);
 
@@ -197,7 +249,7 @@ export default function NewDocumentPage() {
 
   const updateFinancialItem = (index: number, field: keyof FinancialItem, value: string | number) => {
     const updated = [...financialItems];
-    updated[index] = { ...updated[index], [field]: value };
+    updated[index] = { ...updated[index], [field]: field === 'description' && typeof value === 'string' ? sanitizeText(value) : value };
     setFinancialItems(updated);
   };
 
@@ -218,11 +270,11 @@ export default function NewDocumentPage() {
     value: string
   ) => {
     const updated = [...selectedFaculties];
-    updated[index] = { ...updated[index], [field]: value };
+    updated[index] = { ...updated[index], [field]: field !== 'facultyId' ? sanitizeText(value) : value };
     setSelectedFaculties(updated);
   };
 
-  const handlePreview = async () => {
+  const handlePreview = () => {
     // Validate form before navigation
     const validationErrors: Record<string, string> = {};
 
@@ -301,15 +353,28 @@ export default function NewDocumentPage() {
 
     // DO NOT check signature — preview is allowed without signature
 
-    // Temporarily save form data to sessionStorage for preview page
+    // Sanitize all form data before saving
+    const sanitizedFormData = sanitizeFormData(formData);
+    const sanitizedFinancialItems = financialItems.map(item => ({
+      ...item,
+      description: sanitizeText(item.description),
+    }));
+    const sanitizedFaculties = selectedFaculties.map(f => ({
+      ...f,
+      designation: sanitizeText(f.designation),
+      mobileNumber: sanitizeText(f.mobileNumber),
+    }));
+
+    // Save form data to sessionStorage for preview page (no DB call needed)
+    const effectiveEditDocId = editDocumentId || sessionEditDocId;
     const dataToSave = {
-      formData,
-      financialItems,
-      selectedFaculties,
-      editDocumentId, // Include if editing
+      formData: sanitizedFormData,
+      financialItems: sanitizedFinancialItems,
+      selectedFaculties: sanitizedFaculties,
+      editDocumentId: effectiveEditDocId,
     };
     sessionStorage.setItem('previewDocumentData', JSON.stringify(dataToSave));
-    
+
     // Navigate to preview page
     router.push('/dashboard/student/documents/preview');
   };
@@ -423,7 +488,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.documentNumber}
-                onChange={(e) => { setFormData({ ...formData, documentNumber: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.documentNumber; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, documentNumber: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.documentNumber; return n; }); }}
                 placeholder="e.g., CSI/2026/001"
                 className={`w-full px-3 py-2 border rounded ${errors.documentNumber ? 'border-red-500' : ''}`}
                 required
@@ -436,7 +501,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.chapterCode}
-                onChange={(e) => { setFormData({ ...formData, chapterCode: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.chapterCode; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, chapterCode: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.chapterCode; return n; }); }}
                 placeholder="e.g., CSI, IEEE, etc."
                 className={`w-full px-3 py-2 border rounded ${errors.chapterCode ? 'border-red-500' : ''}`}
                 required
@@ -449,7 +514,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.subject}
-                onChange={(e) => { setFormData({ ...formData, subject: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.subject; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, subject: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.subject; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.subject ? 'border-red-500' : ''}`}
                 required
               />
@@ -513,7 +578,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.eventVenue}
-                onChange={(e) => { setFormData({ ...formData, eventVenue: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.eventVenue; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, eventVenue: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.eventVenue; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.eventVenue ? 'border-red-500' : ''}`}
                 required
               />
@@ -532,7 +597,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.eventTitle}
-                onChange={(e) => { setFormData({ ...formData, eventTitle: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.eventTitle; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, eventTitle: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.eventTitle; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.eventTitle ? 'border-red-500' : ''}`}
                 required
               />
@@ -544,7 +609,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.eventCategory}
-                onChange={(e) => { setFormData({ ...formData, eventCategory: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.eventCategory; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, eventCategory: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.eventCategory; return n; }); }}
                 placeholder="e.g., Technical, Cultural, Sports, Workshop, Seminar, Competition"
                 className={`w-full px-3 py-2 border rounded ${errors.eventCategory ? 'border-red-500' : ''}`}
                 required
@@ -558,7 +623,7 @@ export default function NewDocumentPage() {
               </label>
               <textarea
                 value={formData.briefDescription}
-                onChange={(e) => { setFormData({ ...formData, briefDescription: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.briefDescription; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, briefDescription: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.briefDescription; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.briefDescription ? 'border-red-500' : ''}`}
                 rows={3}
                 maxLength={500}
@@ -573,7 +638,7 @@ export default function NewDocumentPage() {
               </label>
               <textarea
                 value={formData.objectives}
-                onChange={(e) => { setFormData({ ...formData, objectives: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.objectives; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, objectives: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.objectives; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.objectives ? 'border-red-500' : ''}`}
                 rows={3}
                 maxLength={500}
@@ -587,7 +652,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.targetAudience}
-                onChange={(e) => { setFormData({ ...formData, targetAudience: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.targetAudience; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, targetAudience: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.targetAudience; return n; }); }}
                 placeholder="e.g., All students, 1st year students, etc."
                 className={`w-full px-3 py-2 border rounded ${errors.targetAudience ? 'border-red-500' : ''}`}
                 required
@@ -614,7 +679,7 @@ export default function NewDocumentPage() {
               </label>
               <textarea
                 value={formData.judges}
-                onChange={(e) => { setFormData({ ...formData, judges: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.judges; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, judges: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.judges; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.judges ? 'border-red-500' : ''}`}
                 rows={3}
                 placeholder="List judges with their designations and affiliations"
@@ -702,7 +767,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.studentName}
-                onChange={(e) => { setFormData({ ...formData, studentName: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.studentName; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, studentName: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.studentName; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.studentName ? 'border-red-500' : ''}`}
                 required
               />
@@ -714,7 +779,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.studentRollNo}
-                onChange={(e) => { setFormData({ ...formData, studentRollNo: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.studentRollNo; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, studentRollNo: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.studentRollNo; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.studentRollNo ? 'border-red-500' : ''}`}
                 required
               />
@@ -726,7 +791,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.studentBranch}
-                onChange={(e) => { setFormData({ ...formData, studentBranch: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.studentBranch; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, studentBranch: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.studentBranch; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.studentBranch ? 'border-red-500' : ''}`}
                 required
               />
@@ -738,7 +803,7 @@ export default function NewDocumentPage() {
               <input
                 type="tel"
                 value={formData.studentMobileNo}
-                onChange={(e) => { setFormData({ ...formData, studentMobileNo: e.target.value }); setErrors((prev) => { const n = { ...prev }; delete n.studentMobileNo; return n; }); }}
+                onChange={(e) => { setFormData({ ...formData, studentMobileNo: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.studentMobileNo; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.studentMobileNo ? 'border-red-500' : ''}`}
                 required
               />
@@ -913,7 +978,7 @@ export default function NewDocumentPage() {
             type="button"
             onClick={() => {
               sessionStorage.removeItem('previewDocumentData');
-              router.push('/dashboard/student/documents');
+              router.push('/dashboard/student');
             }}
             className="px-6 py-2 bg-gray-500 text-white rounded hover:bg-gray-600"
           >

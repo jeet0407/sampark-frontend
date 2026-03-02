@@ -93,6 +93,10 @@ export default function FacultyDocumentReviewPage() {
       setErrorMessage(null);
       setSuccessMessage('Document approved successfully!');
       setFeedback('');
+      // Optimistically update cached document so Action Panel hides instantly
+      queryClient.setQueryData(['faculty-document', documentId], (old: Document | undefined) =>
+        old ? { ...old, myStep: old.myStep ? { ...old.myStep, status: 'APPROVED', canAct: false } : null } : old,
+      );
       queryClient.invalidateQueries({ queryKey: ['faculty-document', documentId] });
       queryClient.invalidateQueries({ queryKey: ['faculty', 'pending'] });
       queryClient.invalidateQueries({ queryKey: ['faculty', 'stats'] });
@@ -119,6 +123,10 @@ export default function FacultyDocumentReviewPage() {
       setSuccessMessage('Document rejected.');
       setFeedback('');
       setShowRejectModal(false);
+      // Optimistically update cached document so Action Panel hides instantly
+      queryClient.setQueryData(['faculty-document', documentId], (old: Document | undefined) =>
+        old ? { ...old, myStep: old.myStep ? { ...old.myStep, status: 'REJECTED', canAct: false } : null } : old,
+      );
       queryClient.invalidateQueries({ queryKey: ['faculty-document', documentId] });
       queryClient.invalidateQueries({ queryKey: ['faculty', 'pending'] });
       queryClient.invalidateQueries({ queryKey: ['faculty', 'stats'] });
@@ -237,9 +245,31 @@ export default function FacultyDocumentReviewPage() {
 
   const document = documentQuery.data;
   const canAct = document.myStep?.canAct ?? false;
+  const isProcessing = approveMutation.isPending || rejectMutation.isPending;
 
   return (
     <div className="max-w-6xl mx-auto p-6 text-black">
+      {/* Processing Overlay — blocks all interaction */}
+      {isProcessing && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center">
+            <div className="relative mx-auto w-16 h-16 mb-5">
+              <div className="absolute inset-0 rounded-full border-4 border-neutral-200"></div>
+              <div className="absolute inset-0 rounded-full border-4 border-black border-t-transparent animate-spin"></div>
+            </div>
+            <h3 className="text-lg font-semibold text-black mb-2">
+              {approveMutation.isPending ? 'Approving Document...' : 'Rejecting Document...'}
+            </h3>
+            <p className="text-sm text-neutral-500">
+              {approveMutation.isPending
+                ? 'Embedding signature and generating updated PDF. This may take a moment.'
+                : 'Processing rejection. Please wait...'}
+            </p>
+           
+          </div>
+        </div>
+      )}
+
       {/* Signature Required Modal */}
       {showSignatureModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -466,7 +496,10 @@ export default function FacultyDocumentReviewPage() {
             <div className="bg-white p-6 rounded-lg shadow">
               <h2 className="text-xl font-semibold mb-4">Approval Workflow</h2>
               <div className="space-y-3">
-                {document.steps.map((step, index) => (
+                {(() => {
+                  const rejectedIdx = document.steps.findIndex(s => s.status === 'REJECTED');
+                  return rejectedIdx >= 0 ? document.steps.slice(0, rejectedIdx + 1) : document.steps;
+                })().map((step, index) => (
                   <div key={step.id} className={`flex items-start gap-3 pb-3 border-b last:border-b-0 ${
                     step.stepOrder === document.currentStep ? 'bg-blue-50 -mx-2 px-2 py-2 rounded' : ''
                   }`}>

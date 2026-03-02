@@ -63,8 +63,8 @@ export default function LoginClient() {
   // Show loading if checking auth status
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-blue-50 to-indigo-100">
-        <svg className="animate-spin h-10 w-10 text-blue-600" viewBox="0 0 24 24">
+      <div className="min-h-screen flex items-center justify-center bg-neutral-50">
+        <svg className="animate-spin h-10 w-10 text-black" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
         </svg>
@@ -78,35 +78,55 @@ export default function LoginClient() {
   }
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4 text-black">
+    <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4 text-black">
       <div className="w-full max-w-md">
-        <div className="bg-white rounded-2xl shadow-xl p-8 space-y-6">
-          <div className="text-center">
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome</h1>
-            <p className="text-gray-600">Sign in to continue to Sampark</p>
-          </div>
+        {/* Brand header */}
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-extrabold tracking-tight text-black">SAMPARK</h1>
+          <p className="mt-1 text-sm text-neutral-500 tracking-wide uppercase">Document Management Portal</p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm p-8 space-y-6">
 
           {!loginType && (
-            <div className="space-y-4">
-              <p className="text-sm text-gray-600 text-center font-medium">Select your role</p>
-              <div className="grid grid-cols-1 gap-4">
+            <div className="space-y-5">
+              <div className="text-center">
+                <h2 className="text-xl font-semibold text-black">Sign In</h2>
+                <p className="text-sm text-neutral-500 mt-1">Choose your role to continue</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3">
                 <button
                   onClick={() => setLoginType('STUDENT_HEAD')}
-                  className="px-6 py-4 bg-linear-to-r from-blue-500 to-blue-600 text-white font-semibold rounded-xl hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+                  className="group flex items-center gap-4 px-5 py-4 bg-white border border-neutral-200 rounded-xl hover:border-black hover:bg-neutral-50 transition-all duration-200"
                 >
-                  Student Head
+                  <span className="flex items-center justify-center w-10 h-10 rounded-full bg-black text-white text-sm font-bold shrink-0">S</span>
+                  <div className="text-left">
+                    <span className="block font-semibold text-black group-hover:text-black">Student Head</span>
+                    <span className="block text-xs text-neutral-400">Club & student organization leads</span>
+                  </div>
+                  <svg className="ml-auto w-5 h-5 text-neutral-300 group-hover:text-black transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
                 </button>
                 <button
                   onClick={() => setLoginType('FACULTY')}
-                  className="px-6 py-4 bg-linear-to-r from-indigo-500 to-indigo-600 text-white font-semibold rounded-xl hover:from-indigo-600 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+                  className="group flex items-center gap-4 px-5 py-4 bg-white border border-neutral-200 rounded-xl hover:border-black hover:bg-neutral-50 transition-all duration-200"
                 >
-                  Faculty
+                  <span className="flex items-center justify-center w-10 h-10 rounded-full bg-black text-white text-sm font-bold shrink-0">F</span>
+                  <div className="text-left">
+                    <span className="block font-semibold text-black group-hover:text-black">Faculty</span>
+                    <span className="block text-xs text-neutral-400">Faculty advisors & coordinators</span>
+                  </div>
+                  <svg className="ml-auto w-5 h-5 text-neutral-300 group-hover:text-black transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
                 </button>
                 <button
                   onClick={() => setLoginType('OFFICE')}
-                  className="px-6 py-4 bg-linear-to-r from-purple-500 to-purple-600 text-white font-semibold rounded-xl hover:from-purple-600 hover:to-purple-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+                  className="group flex items-center gap-4 px-5 py-4 bg-white border border-neutral-200 rounded-xl hover:border-black hover:bg-neutral-50 transition-all duration-200"
                 >
-                  Office Staff
+                  <span className="flex items-center justify-center w-10 h-10 rounded-full bg-black text-white text-sm font-bold shrink-0">O</span>
+                  <div className="text-left">
+                    <span className="block font-semibold text-black group-hover:text-black">Office Staff</span>
+                    <span className="block text-xs text-neutral-400">Clerks, deans & administration</span>
+                  </div>
+                  <svg className="ml-auto w-5 h-5 text-neutral-300 group-hover:text-black transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
                 </button>
               </div>
             </div>
@@ -114,44 +134,53 @@ export default function LoginClient() {
 
           {loginType && (
             <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="flex items-center justify-between mb-4">
-                <p className="text-sm font-medium text-gray-700">
-                  Login as{' '}
-                  {loginType === 'STUDENT_HEAD'
-                    ? 'Student Head'
-                    : loginType === 'FACULTY'
-                    ? 'Faculty'
-                    : 'Office Staff'}
-                </p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center justify-center w-8 h-8 rounded-full bg-black text-white text-xs font-bold">
+                    {loginType === 'STUDENT_HEAD' ? 'S' : loginType === 'FACULTY' ? 'F' : 'O'}
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-black">
+                      {loginType === 'STUDENT_HEAD'
+                        ? 'Student Head'
+                        : loginType === 'FACULTY'
+                        ? 'Faculty'
+                        : 'Office Staff'}
+                    </p>
+                    <p className="text-xs text-neutral-400">Enter your credentials</p>
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={resetForm}
                   disabled={loginMutation.isPending}
-                  className="text-sm text-blue-600 hover:text-blue-700 font-medium disabled:opacity-50"
+                  className="text-xs text-neutral-500 hover:text-black font-medium disabled:opacity-50 transition-colors underline underline-offset-2"
                 >
-                  Change
+                  Change role
                 </button>
               </div>
 
+              <div className="h-px bg-neutral-100" />
+
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-                  Email Address
+                <label htmlFor="email" className="block text-sm font-medium text-neutral-700 mb-1.5">
+                  Email
                 </label>
                 <input
                   id="email"
                   type="email"
-                  placeholder="club/faculty@svnit.ac.in"
+                  placeholder="you@svnit.ac.in"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={loginMutation.isPending}
                   autoComplete="email"
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all duration-200 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  className="w-full px-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-black/10 focus:border-black outline-none transition-all duration-200 disabled:bg-neutral-100 disabled:cursor-not-allowed text-sm placeholder:text-neutral-400"
                 />
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="password" className="block text-sm font-medium text-neutral-700 mb-1.5">
                   Password
                 </label>
                 <input
@@ -164,18 +193,18 @@ export default function LoginClient() {
                   autoComplete="current-password"
                   required
                   minLength={6}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all duration-200 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  className="w-full px-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-black/10 focus:border-black outline-none transition-all duration-200 disabled:bg-neutral-100 disabled:cursor-not-allowed text-sm placeholder:text-neutral-400"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loginMutation.isPending || !email || !password}
-                className="w-full py-3 bg-linear-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-lg hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none transform hover:-translate-y-0.5"
+                className="w-full py-2.5 bg-black text-white text-sm font-semibold rounded-lg hover:bg-neutral-800 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {loginMutation.isPending ? (
                   <span className="flex items-center justify-center">
-                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" viewBox="0 0 24 24">
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" viewBox="0 0 24 24">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                     </svg>
@@ -187,26 +216,27 @@ export default function LoginClient() {
               </button>
 
               {loginMutation.isError && (
-                <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+                <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-lg">
                   <p className="text-sm text-red-600 font-medium flex items-center gap-2">
-                    <span>❌</span>
+                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                     {(loginMutation.error as Error).message || 'Login failed. Please try again.'}
                   </p>
                 </div>
               )}
 
-                <div className="text-center pt-2">
-                  <Link 
-                    href="/forgot-password" 
-                    className="text-sm text-gray-500 hover:text-blue-600 transition-colors"
-                  >
-                    Forgot your password?
-                  </Link>
-                </div>
-
+              <div className="text-center pt-1">
+                <Link
+                  href="/forgot-password"
+                  className="text-xs text-neutral-400 hover:text-black transition-colors underline underline-offset-2"
+                >
+                  Forgot your password?
+                </Link>
+              </div>
             </form>
           )}
         </div>
+
+        <p className="text-center text-xs text-neutral-400 mt-6">&copy; {new Date().getFullYear()} SVNIT &middot; Sampark</p>
       </div>
     </div>
   );

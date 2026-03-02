@@ -54,6 +54,9 @@ const ACTION_COLORS: Record<string, string> = {
   // Auth / Security
   PASSWORD_RESET_REQUESTED: 'bg-amber-100 text-amber-700 border-amber-300',
   PASSWORD_RESET_COMPLETED: 'bg-teal-100 text-teal-700 border-teal-300',
+  // Signature lifecycle
+  SIGNATURE_UPLOADED: 'bg-cyan-100 text-cyan-700 border-cyan-300',
+  SIGNATURE_UPDATED: 'bg-sky-100 text-sky-700 border-sky-300',
 };
 
 const ACTION_ICONS: Record<string, string> = {
@@ -77,6 +80,9 @@ const ACTION_ICONS: Record<string, string> = {
   // Auth / Security
   PASSWORD_RESET_REQUESTED: '🔑',
   PASSWORD_RESET_COMPLETED: '🔒',
+  // Signature lifecycle
+  SIGNATURE_UPLOADED: '✍️',
+  SIGNATURE_UPDATED: '🖊️',
 };
 
 const ROLE_BADGES: Record<string, string> = {

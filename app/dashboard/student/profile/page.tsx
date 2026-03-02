@@ -93,6 +93,7 @@ export default function StudentProfilePage() {
         <SignatureManager 
           endpoint="/student/signature"
           queryKey={['student-signature']}
+          invalidateOnSuccess={[['student-profile'], ['student', 'profile']]}
         />
       </main>
     </div>

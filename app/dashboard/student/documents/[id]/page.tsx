@@ -143,6 +143,8 @@ export default function DocumentDetailsPage() {
   // Fetch PDF blob
   useEffect(() => {
     if (!documentId || !documentQuery.data?.pdfUrl || deleteMutation.isPending) return;
+    // PREVIEW documents don't have a PDF
+    if (documentQuery.data?.status === 'PREVIEW') return;
 
     let isCancelled = false;
 
@@ -187,7 +189,7 @@ export default function DocumentDetailsPage() {
         return '';
       });
     };
-  }, [documentId, documentQuery.data?.pdfUrl, deleteMutation.isPending]);
+  }, [documentId, documentQuery.data?.pdfUrl, documentQuery.data?.status, deleteMutation.isPending]);
 
   const handleSubmit = async () => {
     const document = documentQuery.data;
@@ -249,6 +251,8 @@ export default function DocumentDetailsPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
+      case 'PREVIEW':
+        return 'bg-purple-100 text-purple-800';
       case 'DRAFT':
         return 'bg-gray-100 text-gray-800';
       case 'IN_PROGRESS':
@@ -324,6 +328,20 @@ export default function DocumentDetailsPage() {
 
   return (
     <div className="max-w-6xl mx-auto p-6 text-black">
+      {/* Submit Loading Overlay */}
+      {submitMutation.isPending && (
+        <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl px-10 py-8 flex flex-col items-center gap-4 max-w-sm w-full mx-4">
+            <svg className="animate-spin h-10 w-10 text-blue-600" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            </svg>
+            <p className="text-lg font-semibold text-neutral-800">Submitting Document...</p>
+            <p className="text-sm text-neutral-500">Please wait while your document is being submitted.</p>
+          </div>
+        </div>
+      )}
+
       {/* Signature Modal */}
       {showSignatureModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -364,7 +382,7 @@ export default function DocumentDetailsPage() {
           onClick={() => router.push('/dashboard/student')}
           className="mb-4 text-blue-600 hover:text-blue-700"
         >
-          ← Back to Documents
+          ← Back to Dashboard
         </button>
         
         <div className="flex justify-between items-start">
@@ -376,6 +394,25 @@ export default function DocumentDetailsPage() {
             <span className={`px-4 py-2 rounded-full text-sm font-semibold ${getStatusColor(document.status)}`}>
               {document.status}
             </span>
+            {document.status === 'PREVIEW' && (
+              <>
+                <button
+                  onClick={() => {
+                    router.push(`/dashboard/student/documents/new?edit=${documentId}`);
+                  }}
+                  className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={handleDelete}
+                  disabled={deleteMutation.isPending}
+                  className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 disabled:bg-red-400"
+                >
+                  {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+                </button>
+              </>
+            )}
             {document.status === 'DRAFT' && (
               <>
                 <button
@@ -434,7 +471,10 @@ export default function DocumentDetailsPage() {
             <div className="bg-white p-6 rounded-lg shadow">
               <h2 className="text-xl font-semibold mb-4">Approval Workflow</h2>
               <div className="space-y-3">
-                {document.steps.map((step, index) => (
+                {(() => {
+                  const rejectedIdx = document.steps.findIndex(s => s.status === 'REJECTED');
+                  return rejectedIdx >= 0 ? document.steps.slice(0, rejectedIdx + 1) : document.steps;
+                })().map((step, index) => (
                   <div key={step.id} className="flex items-start gap-3 pb-3 border-b last:border-b-0">
                     <div className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-gray-200 text-gray-700">
                       {index + 1}
@@ -478,7 +518,12 @@ export default function DocumentDetailsPage() {
         <div className="lg:col-span-2">
           <div className="bg-white p-4 rounded-lg shadow">
             <h2 className="text-xl font-semibold mb-4">Document PDF</h2>
-            {pdfUrl ? (
+            {document.status === 'PREVIEW' ? (
+              <div className="text-center py-20">
+                <p className="text-gray-600 mb-2">PDF not yet generated for preview documents.</p>
+                <p className="text-sm text-gray-500">Edit this document and save to draft to generate the PDF with your embedded signature.</p>
+              </div>
+            ) : pdfUrl ? (
               <div className="border rounded" style={{ height: '800px' }}>
                 <iframe
                   src={pdfUrl}

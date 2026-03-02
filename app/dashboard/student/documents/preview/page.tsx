@@ -55,6 +55,7 @@ export default function DocumentPreviewPage() {
     editDocumentId?: string | null;
   } | null>(loadFormData);
 
+  // editDocumentId is the PREVIEW document ID (always set since creation page saves PREVIEW first)
   const editingDocumentId = formData?.editDocumentId || null;
 
   useEffect(() => {
@@ -64,7 +65,7 @@ export default function DocumentPreviewPage() {
       return;
     }
 
-    // Prepare payload for preview
+    // Prepare payload for in-memory PDF preview (no S3 save)
     const payload = {
       documentNumber: formData.formData.documentNumber,
       chapterCode: formData.formData.chapterCode,
@@ -94,7 +95,7 @@ export default function DocumentPreviewPage() {
       needsDirectorSignature: formData.formData.needsDirectorSignature,
     };
 
-    // Fetch preview PDF
+    // Fetch preview PDF (server-side render, no S3)
     const fetchPreview = async () => {
       try {
         const response = await fetch(
@@ -123,7 +124,7 @@ export default function DocumentPreviewPage() {
     fetchPreview();
   }, [formData, router]);
 
-  // Cleanup PDF URL on unmount
+  // Cleanup PDF blob URL on unmount
   useEffect(() => {
     return () => {
       if (pdfUrl && pdfUrl.startsWith('blob:')) {
@@ -132,7 +133,7 @@ export default function DocumentPreviewPage() {
     };
   }, [pdfUrl]);
 
-  // Save draft mutation
+  // Save to Draft mutation — converts PREVIEW→DRAFT (generates PDF + embeds signature + S3)
   const saveDraftMutation = useMutation({
     mutationFn: async (payload: Record<string, unknown>): Promise<{ document: { id: string } }> => {
       if (editingDocumentId) {
@@ -207,6 +208,16 @@ export default function DocumentPreviewPage() {
     saveDraftMutation.mutate(payload);
   };
 
+  const handleEdit = () => {
+    // SessionStorage still has the form data — navigate back to creation page
+    router.push('/dashboard/student/documents/new?fromPreview=true');
+  };
+
+  const handleGoBack = () => {
+    sessionStorage.removeItem('previewDocumentData');
+    router.push('/dashboard/student');
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen text-black">
@@ -217,33 +228,55 @@ export default function DocumentPreviewPage() {
 
   return (
     <div className="max-w-6xl mx-auto p-6 text-black">
+      {/* Loading overlay during save-to-draft */}
+      {saveDraftMutation.isPending && (
+        <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl px-10 py-8 flex flex-col items-center gap-4 max-w-sm w-full mx-4">
+            <svg className="animate-spin h-10 w-10 text-neutral-700" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            </svg>
+            <p className="text-lg font-semibold text-neutral-800">Generating PDF & Embedding Signature...</p>
+            <p className="text-sm text-neutral-500">This may take a moment. Please wait.</p>
+          </div>
+        </div>
+      )}
+
       <div className="mb-6">
         <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-bold">
-            {editingDocumentId ? 'Edit Document Preview' : 'Document Preview'}
-          </h1>
+          <h1 className="text-3xl font-bold">Document Preview</h1>
           <div className="flex items-center gap-3">
             <button
-              onClick={handleSaveToDraft}
+              onClick={handleGoBack}
+              disabled={saveDraftMutation.isPending}
+              className="px-4 py-2 bg-gray-300 text-gray-800 rounded hover:bg-gray-400 disabled:opacity-50"
+            >
+              Back
+            </button>
+            <button
+              onClick={handleEdit}
               disabled={saveDraftMutation.isPending}
               className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 disabled:bg-gray-400"
             >
-              {saveDraftMutation.isPending ? 'Saving...' : 'Save to Draft'}
+              Edit Document
+            </button>
+            <button
+              onClick={handleSaveToDraft}
+              disabled={saveDraftMutation.isPending}
+              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-blue-400"
+            >
+              Save to Draft
             </button>
           </div>
         </div>
       </div>
 
       <div className="bg-white p-4 rounded-lg shadow">
-        <div className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded">
-          <p className="text-sm font-semibold text-amber-800">
-            ⚠ To edit this document, save to draft first. You can then edit it from the document details page.
-          </p>
-        </div>
-
         <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded">
           <p className="text-sm text-blue-800">
-            This is a preview. Save to Draft to embed your signature and store the document. You can submit or edit it later from the document details page.
+            This is a preview. Click <strong>Edit Document</strong> to go back and make changes, 
+            or <strong>Save to Draft</strong> to embed your signature and save the document. 
+            You can submit it later or edit draft from the document details page.
           </p>
         </div>
 
