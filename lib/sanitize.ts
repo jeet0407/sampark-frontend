@@ -88,16 +88,51 @@ export function sanitizeFormData<T extends Record<string, unknown>>(data: T): T 
  */
 export async function validateImageFile(file: File): Promise<{ valid: boolean; error?: string }> {
   // Check MIME type
-  const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+  const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'];
   if (!allowedMimeTypes.includes(file.type)) {
-    return { valid: false, error: 'Only PNG, JPG, JPEG, and WEBP images are allowed' };
+    return { valid: false, error: 'Only PNG, JPG, JPEG, WEBP, and SVG images are allowed' };
   }
 
   // Check file extension
   const extension = file.name.split('.').pop()?.toLowerCase();
-  const allowedExtensions = ['png', 'jpg', 'jpeg', 'webp'];
+  const allowedExtensions = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
   if (!extension || !allowedExtensions.includes(extension)) {
-    return { valid: false, error: 'Invalid file extension. Only .png, .jpg, .jpeg, .webp are allowed' };
+    return { valid: false, error: 'Invalid file extension. Only .png, .jpg, .jpeg, .webp, and .svg are allowed' };
+  }
+
+  // Check filename for suspicious patterns
+  const suspiciousPatterns = /[<>'";&|`$(){}[\]]/;
+  if (suspiciousPatterns.test(file.name)) {
+    return { valid: false, error: 'Filename contains invalid characters' };
+  }
+
+  if (file.type === 'image/svg+xml') {
+    const content = await file.text();
+    const normalized = content.replace(/^\uFEFF/, '').trimStart();
+
+    const hasSvgTag =
+      normalized.startsWith('<svg') ||
+      /<svg[\s>]/i.test(normalized) ||
+      /^<\?xml[\s\S]*?<svg[\s>]/i.test(normalized);
+
+    if (!hasSvgTag) {
+      return { valid: false, error: 'The SVG file does not contain a valid <svg> element' };
+    }
+
+    const blockedPatterns = [
+      /<script[\s>]/i,
+      /<foreignObject[\s>]/i,
+      /<!DOCTYPE/i,
+      /<!ENTITY/i,
+      /\son\w+\s*=/i,
+      /(?:javascript|data)\s*:/i,
+    ];
+
+    if (blockedPatterns.some((pattern) => pattern.test(normalized))) {
+      return { valid: false, error: 'The SVG contains unsupported or unsafe content' };
+    }
+
+    return { valid: true };
   }
 
   // Read first bytes to verify magic number (file signature)
@@ -127,12 +162,6 @@ export async function validateImageFile(file: File): Promise<{ valid: boolean; e
       valid: false,
       error: 'File content does not match a valid image format. The file may be corrupted or disguised.',
     };
-  }
-
-  // Check filename for suspicious patterns
-  const suspiciousPatterns = /[<>'";&|`$(){}[\]]/;
-  if (suspiciousPatterns.test(file.name)) {
-    return { valid: false, error: 'Filename contains invalid characters' };
   }
 
   return { valid: true };

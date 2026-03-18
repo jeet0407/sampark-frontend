@@ -587,7 +587,9 @@ export default function OfficeDocumentReview({
                       </div>
                       <p className="text-xs text-gray-500 mt-1">{step.assignedRole.replace(/_/g, ' ')}</p>
                       {step.feedback && (
-                        <p className="text-xs text-gray-600 mt-1 italic">&ldquo;{step.feedback}&rdquo;</p>
+                        <p className="mt-1 text-sm text-yellow-600 italic">
+                          &ldquo;{step.feedback}&rdquo;
+                        </p>
                       )}
                       {step.actedAt && (
                         <p className="text-xs text-gray-400 mt-1">

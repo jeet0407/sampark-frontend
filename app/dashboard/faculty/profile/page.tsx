@@ -55,32 +55,35 @@ export default function FacultyProfilePage() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="bg-white rounded-xl shadow-sm border p-6 mb-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            Profile Information
-          </h2>
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-gray-500">Name</label>
-              <p className="text-gray-900">{profile?.name}</p>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-500">Email</label>
-              <p className="text-gray-900">{profile?.email}</p>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-500">Role</label>
-              <p className="text-gray-900">{profile?.role}</p>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(380px,460px)] lg:items-start">
+          <div className="bg-white rounded-xl shadow-sm border p-6">
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">
+              Profile Information
+            </h2>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-gray-500">Name</label>
+                <p className="text-gray-900">{profile?.name}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-500">Email</label>
+                <p className="text-gray-900">{profile?.email}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-500">Role</label>
+                <p className="text-gray-900">{profile?.role}</p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <SignatureManager 
-          endpoint="/faculty/signature"
-          queryKey={['faculty-signature']}
-          invalidateOnSuccess={[['faculty-profile']]}
-        />
+          <SignatureManager 
+            endpoint="/faculty/signature"
+            queryKey={['faculty-signature']}
+            invalidateOnSuccess={[['faculty-profile']]}
+            useModalForExistingSignature
+          />
+        </div>
       </main>
     </div>
   );

@@ -266,20 +266,21 @@ export default function DocumentDetailsPage() {
     }
   };
 
-  const getStepStatusColor = (status: string) => {
-    switch (status) {
-      case 'PENDING':
-        return 'text-gray-600';
-      case 'APPROVED':
-        return 'text-green-600';
-      case 'REJECTED':
-        return 'text-red-600';
-      case 'SKIPPED_ON_LEAVE':
-        return 'text-yellow-600';
-      default:
-        return 'text-gray-600';
-    }
-  };
+  //currently unused, but could be used to color individual steps in the workflow
+  // const getStepStatusColor = (status: string) => {
+  //   switch (status) {
+  //     case 'PENDING':
+  //       return 'text-gray-600';
+  //     case 'APPROVED':
+  //       return 'text-green-600';
+  //     case 'REJECTED':
+  //       return 'text-red-600';
+  //     case 'SKIPPED_ON_LEAVE':
+  //       return 'text-yellow-600';
+  //     default:
+  //       return 'text-gray-600';
+  //   }
+  // };
 
   if (documentQuery.isLoading) {
     return (

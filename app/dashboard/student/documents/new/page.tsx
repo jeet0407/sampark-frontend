@@ -249,7 +249,7 @@ export default function NewDocumentPage() {
 
   const updateFinancialItem = (index: number, field: keyof FinancialItem, value: string | number) => {
     const updated = [...financialItems];
-    updated[index] = { ...updated[index], [field]: field === 'description' && typeof value === 'string' ? sanitizeText(value) : value };
+    updated[index] = { ...updated[index], [field]: value };
     setFinancialItems(updated);
   };
 
@@ -270,8 +270,12 @@ export default function NewDocumentPage() {
     value: string
   ) => {
     const updated = [...selectedFaculties];
-    updated[index] = { ...updated[index], [field]: field !== 'facultyId' ? sanitizeText(value) : value };
+    updated[index] = { ...updated[index], [field]: value };
     setSelectedFaculties(updated);
+  };
+
+  const updateFormTextField = (field: keyof typeof formData, value: string) => {
+    setFormData({ ...formData, [field]: value });
   };
 
   const handlePreview = () => {
@@ -488,7 +492,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.documentNumber}
-                onChange={(e) => { setFormData({ ...formData, documentNumber: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.documentNumber; return n; }); }}
+                onChange={(e) => { updateFormTextField('documentNumber', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.documentNumber; return n; }); }}
                 placeholder="e.g., CSI/2026/001"
                 className={`w-full px-3 py-2 border rounded ${errors.documentNumber ? 'border-red-500' : ''}`}
                 required
@@ -501,7 +505,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.chapterCode}
-                onChange={(e) => { setFormData({ ...formData, chapterCode: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.chapterCode; return n; }); }}
+                onChange={(e) => { updateFormTextField('chapterCode', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.chapterCode; return n; }); }}
                 placeholder="e.g., CSI, IEEE, etc."
                 className={`w-full px-3 py-2 border rounded ${errors.chapterCode ? 'border-red-500' : ''}`}
                 required
@@ -514,7 +518,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.subject}
-                onChange={(e) => { setFormData({ ...formData, subject: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.subject; return n; }); }}
+                onChange={(e) => { updateFormTextField('subject', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.subject; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.subject ? 'border-red-500' : ''}`}
                 required
               />
@@ -578,7 +582,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.eventVenue}
-                onChange={(e) => { setFormData({ ...formData, eventVenue: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.eventVenue; return n; }); }}
+                onChange={(e) => { updateFormTextField('eventVenue', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.eventVenue; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.eventVenue ? 'border-red-500' : ''}`}
                 required
               />
@@ -597,7 +601,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.eventTitle}
-                onChange={(e) => { setFormData({ ...formData, eventTitle: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.eventTitle; return n; }); }}
+                onChange={(e) => { updateFormTextField('eventTitle', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.eventTitle; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.eventTitle ? 'border-red-500' : ''}`}
                 required
               />
@@ -609,7 +613,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.eventCategory}
-                onChange={(e) => { setFormData({ ...formData, eventCategory: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.eventCategory; return n; }); }}
+                onChange={(e) => { updateFormTextField('eventCategory', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.eventCategory; return n; }); }}
                 placeholder="e.g., Technical, Cultural, Sports, Workshop, Seminar, Competition"
                 className={`w-full px-3 py-2 border rounded ${errors.eventCategory ? 'border-red-500' : ''}`}
                 required
@@ -623,7 +627,7 @@ export default function NewDocumentPage() {
               </label>
               <textarea
                 value={formData.briefDescription}
-                onChange={(e) => { setFormData({ ...formData, briefDescription: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.briefDescription; return n; }); }}
+                onChange={(e) => { updateFormTextField('briefDescription', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.briefDescription; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.briefDescription ? 'border-red-500' : ''}`}
                 rows={3}
                 maxLength={500}
@@ -638,7 +642,7 @@ export default function NewDocumentPage() {
               </label>
               <textarea
                 value={formData.objectives}
-                onChange={(e) => { setFormData({ ...formData, objectives: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.objectives; return n; }); }}
+                onChange={(e) => { updateFormTextField('objectives', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.objectives; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.objectives ? 'border-red-500' : ''}`}
                 rows={3}
                 maxLength={500}
@@ -652,7 +656,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.targetAudience}
-                onChange={(e) => { setFormData({ ...formData, targetAudience: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.targetAudience; return n; }); }}
+                onChange={(e) => { updateFormTextField('targetAudience', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.targetAudience; return n; }); }}
                 placeholder="e.g., All students, 1st year students, etc."
                 className={`w-full px-3 py-2 border rounded ${errors.targetAudience ? 'border-red-500' : ''}`}
                 required
@@ -679,7 +683,7 @@ export default function NewDocumentPage() {
               </label>
               <textarea
                 value={formData.judges}
-                onChange={(e) => { setFormData({ ...formData, judges: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.judges; return n; }); }}
+                onChange={(e) => { updateFormTextField('judges', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.judges; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.judges ? 'border-red-500' : ''}`}
                 rows={3}
                 placeholder="List judges with their designations and affiliations"
@@ -767,7 +771,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.studentName}
-                onChange={(e) => { setFormData({ ...formData, studentName: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.studentName; return n; }); }}
+                onChange={(e) => { updateFormTextField('studentName', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.studentName; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.studentName ? 'border-red-500' : ''}`}
                 required
               />
@@ -779,7 +783,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.studentRollNo}
-                onChange={(e) => { setFormData({ ...formData, studentRollNo: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.studentRollNo; return n; }); }}
+                onChange={(e) => { updateFormTextField('studentRollNo', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.studentRollNo; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.studentRollNo ? 'border-red-500' : ''}`}
                 required
               />
@@ -791,7 +795,7 @@ export default function NewDocumentPage() {
               <input
                 type="text"
                 value={formData.studentBranch}
-                onChange={(e) => { setFormData({ ...formData, studentBranch: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.studentBranch; return n; }); }}
+                onChange={(e) => { updateFormTextField('studentBranch', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.studentBranch; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.studentBranch ? 'border-red-500' : ''}`}
                 required
               />
@@ -803,7 +807,7 @@ export default function NewDocumentPage() {
               <input
                 type="tel"
                 value={formData.studentMobileNo}
-                onChange={(e) => { setFormData({ ...formData, studentMobileNo: sanitizeText(e.target.value) }); setErrors((prev) => { const n = { ...prev }; delete n.studentMobileNo; return n; }); }}
+                onChange={(e) => { updateFormTextField('studentMobileNo', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.studentMobileNo; return n; }); }}
                 className={`w-full px-3 py-2 border rounded ${errors.studentMobileNo ? 'border-red-500' : ''}`}
                 required
               />

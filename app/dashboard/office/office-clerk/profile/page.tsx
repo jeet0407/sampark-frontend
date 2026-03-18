@@ -41,31 +41,34 @@ export default function OfficeClerkProfilePage() {
         <p className="text-sm text-gray-500 mt-1">Manage your profile and signature</p>
       </div>
 
-      <div className="max-w-4xl">
-        <div className="bg-white rounded-xl shadow-sm border p-6 mb-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            Profile Information
-          </h2>
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-gray-500">Name</label>
-              <p className="text-gray-900">{profile?.name}</p>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-500">Email</label>
-              <p className="text-gray-900">{profile?.email}</p>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-500">Role</label>
-              <p className="text-gray-900">Office Clerk</p>
+      <div className="max-w-7xl">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(380px,460px)] lg:items-start">
+          <div className="bg-white rounded-xl shadow-sm border p-6">
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">
+              Profile Information
+            </h2>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-gray-500">Name</label>
+                <p className="text-gray-900">{profile?.name}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-500">Email</label>
+                <p className="text-gray-900">{profile?.email}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-500">Role</label>
+                <p className="text-gray-900">Office Clerk</p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <SignatureManager 
-          endpoint="/office/signature"
-          queryKey={['office-clerk-signature']}
-        />
+          <SignatureManager 
+            endpoint="/office/signature"
+            queryKey={['office-clerk-signature']}
+            useModalForExistingSignature
+          />
+        </div>
       </div>
     </div>
   );
