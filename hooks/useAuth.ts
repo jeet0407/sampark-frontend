@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { getMe, logout as logoutApi, type MeResponse, type UserRole } from '@/lib/auth';
 import { ApiError } from '@/lib/api';
@@ -21,6 +21,7 @@ export function useAuth(options: UseAuthOptions = {}) {
   } = options;
 
   const router = useRouter();
+  const pathname = usePathname();
   const queryClient = useQueryClient();
 
   const query = useQuery({
@@ -48,16 +49,20 @@ export function useAuth(options: UseAuthOptions = {}) {
       // Redirect if unauthorized or no user
       if (isUnauthorized || (!user && !isLoading)) {
         queryClient.clear();
-        router.push(redirectTo);
+        if (pathname !== redirectTo) {
+          router.replace(redirectTo);
+        }
         return;
       }
 
       // Redirect if user doesn't have required role
       if (user && !hasAccess) {
-        router.push(redirectTo);
+        if (pathname !== redirectTo) {
+          router.replace(redirectTo);
+        }
       }
     }
-  }, [isLoading, isUnauthorized, user, hasAccess, required, router, redirectTo, queryClient]);
+  }, [isLoading, isUnauthorized, user, hasAccess, required, router, redirectTo, queryClient, pathname]);
 
   // Get redirect path based on role
   const getDashboardPath = (role: UserRole): string => {
@@ -88,7 +93,9 @@ export function useAuth(options: UseAuthOptions = {}) {
       // Ignore logout errors
     } finally {
       queryClient.clear();
-      router.push('/login');
+      if (pathname !== '/login') {
+        router.replace('/login');
+      }
     }
   };
 

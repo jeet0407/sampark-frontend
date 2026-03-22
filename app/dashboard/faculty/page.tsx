@@ -1,9 +1,12 @@
 'use client';
 
 import { useAuth } from '@/hooks/useAuth';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
+import ConfirmModal from '@/app/components/ConfirmModal';
+import { consumeDashboardRefreshFlag } from '@/lib/dashboardRefresh';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 
 type DashboardStats = {
   pending: number;
@@ -47,6 +50,9 @@ export default function FacultyDashboard() {
     required: true,
     allowedRoles: ['FACULTY', 'SUPER_ADMIN'],
   });
+  const queryClient = useQueryClient();
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Fetch profile to get name
   const { data: profile } = useQuery({
@@ -66,6 +72,26 @@ export default function FacultyDashboard() {
     queryFn: () => apiFetch<PendingDocument[]>('/faculty/documents/pending'),
     enabled: !!user,
   });
+
+  useEffect(() => {
+    if (!user || !consumeDashboardRefreshFlag('/dashboard/faculty')) {
+      return;
+    }
+
+    queryClient.invalidateQueries({ queryKey: ['faculty', 'profile'] });
+    queryClient.invalidateQueries({ queryKey: ['faculty', 'stats'] });
+    queryClient.invalidateQueries({ queryKey: ['faculty', 'pending'] });
+  }, [user, queryClient]);
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setIsLoggingOut(false);
+      setShowLogoutModal(false);
+    }
+  };
 
   if (isLoading || !user) {
     return (
@@ -99,7 +125,7 @@ export default function FacultyDashboard() {
                 Profile
               </Link>
               <button
-                onClick={logout}
+                onClick={() => setShowLogoutModal(true)}
                 className="px-4 py-2 text-sm bg-white text-black rounded-lg hover:bg-neutral-200 transition-colors font-medium"
               >
                 Logout
@@ -257,6 +283,16 @@ export default function FacultyDashboard() {
           </Link>
         </div>
       </main>
+
+      <ConfirmModal
+        open={showLogoutModal}
+        title="Confirm Logout"
+        message="Are you sure you want to log out"
+        confirmLabel="Logout"
+        isLoading={isLoggingOut}
+        onCancel={() => setShowLogoutModal(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }

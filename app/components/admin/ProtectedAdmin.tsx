@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 
 export default function ProtectedAdmin({
@@ -10,6 +10,7 @@ export default function ProtectedAdmin({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, isLoading, isUnauthorized, hasAccess } = useAuth({
     required: true,
     allowedRoles: ['SUPER_ADMIN'],
@@ -19,13 +20,17 @@ export default function ProtectedAdmin({
   useEffect(() => {
     if (!isLoading) {
       if (isUnauthorized) {
-        router.push('/login');
+        if (pathname !== '/login') {
+          router.replace('/login');
+        }
       } else if (user && !hasAccess) {
         // User is logged in but not SUPER_ADMIN
-        router.push('/unauthorized');
+        if (pathname !== '/unauthorized') {
+          router.replace('/unauthorized');
+        }
       }
     }
-  }, [isLoading, isUnauthorized, user, hasAccess, router]);
+  }, [isLoading, isUnauthorized, user, hasAccess, router, pathname]);
 
   if (isLoading) {
     return (

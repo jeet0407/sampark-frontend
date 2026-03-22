@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { type UserRole } from '@/lib/auth';
 
@@ -19,6 +19,7 @@ export default function ProtectedRoute({
   loadingComponent,
 }: ProtectedRouteProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, isLoading, isUnauthorized, getDashboardPath } = useAuth({
     required: true,
     allowedRoles,
@@ -30,13 +31,18 @@ export default function ProtectedRoute({
   useEffect(() => {
     if (!isLoading) {
       if (isUnauthorized) {
-        router.push(redirectTo);
+        if (pathname !== redirectTo) {
+          router.replace(redirectTo);
+        }
       } else if (user && !hasAccess) {
         // Redirect to their correct dashboard
-        router.push(getDashboardPath(user.role));
+        const target = getDashboardPath(user.role);
+        if (pathname !== target) {
+          router.replace(target);
+        }
       }
     }
-  }, [isLoading, isUnauthorized, user, hasAccess, router, redirectTo, getDashboardPath]);
+  }, [isLoading, isUnauthorized, user, hasAccess, router, redirectTo, getDashboardPath, pathname]);
 
   if (isLoading) {
     return (

@@ -1,9 +1,11 @@
 'use client';
 
 import { useAuth } from '@/hooks/useAuth';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
+import { consumeDashboardRefreshFlag } from '@/lib/dashboardRefresh';
 import Link from 'next/link';
+import { useEffect } from 'react';
 
 type Profile = {
   id: string;
@@ -40,6 +42,7 @@ export default function AssociateDeanDashboard() {
     required: true,
     allowedRoles: ['ASSOCIATE_DEAN_SW'],
   });
+  const queryClient = useQueryClient();
 
   const { data: profile } = useQuery({
     queryKey: ['office', 'profile'],
@@ -52,6 +55,16 @@ export default function AssociateDeanDashboard() {
     queryFn: () => apiFetch<PendingDocument[]>('/office/documents/pending'),
     enabled: !!user,
   });
+
+  useEffect(() => {
+    if (!user || !consumeDashboardRefreshFlag('/dashboard/office/associate-dean')) {
+      return;
+    }
+
+    queryClient.invalidateQueries({ queryKey: ['office', 'profile'] });
+    queryClient.invalidateQueries({ queryKey: ['office', 'pending'] });
+    queryClient.invalidateQueries({ queryKey: ['office', 'stats'] });
+  }, [user, queryClient]);
 
   if (isLoading || !user) {
     return (

@@ -3,6 +3,8 @@
 import { useAuth } from '@/hooks/useAuth';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
+import ConfirmModal from '@/app/components/ConfirmModal';
+import { consumeDashboardRefreshFlag } from '@/lib/dashboardRefresh';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -36,6 +38,7 @@ type Document = {
     status: string;
     feedback: string | null;
     actedAt: string | null;
+    assignedRole: string;
     assignedUser: {
       id: string;
       name: string;
@@ -67,6 +70,8 @@ export default function StudentDashboard() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   
   // Derive toast state from URL params to avoid cascading setState in useEffect
   const showDeletedToast = searchParams.get('deleted') === 'true';
@@ -87,6 +92,16 @@ export default function StudentDashboard() {
     }
   }, [showDeletedToast, router, queryClient]);
 
+  useEffect(() => {
+    if (!user || !consumeDashboardRefreshFlag('/dashboard/student')) {
+      return;
+    }
+
+    queryClient.invalidateQueries({ queryKey: ['student', 'profile'] });
+    queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
+    queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
+  }, [user, queryClient]);
+
   // Fetch profile to get name and club info
   const { data: profile } = useQuery({
     queryKey: ['student', 'profile'],
@@ -103,6 +118,19 @@ export default function StudentDashboard() {
     queryKey: ['student', 'documents'],
     queryFn: () => apiFetch<Document[]>('/student/documents'),
   });
+
+  const inProgressDocuments =
+    documents?.filter((doc) => doc.status === 'IN_PROGRESS' || doc.status === 'DRAFT') ?? [];
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setIsLoggingOut(false);
+      setShowLogoutModal(false);
+    }
+  };
 
   if (isLoading || !user) {
     return (
@@ -149,7 +177,7 @@ export default function StudentDashboard() {
                 Profile
               </Link>
               <button
-                onClick={logout}
+                onClick={() => setShowLogoutModal(true)}
                 className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
               >
                 Logout
@@ -258,18 +286,32 @@ export default function StudentDashboard() {
           <div className="px-6 py-4 border-b flex justify-between items-center">
             <div>
               <h2 className="text-lg font-semibold text-gray-900">
-                My Documents
+                In Progress Documents
               </h2>
               <p className="text-sm text-gray-500">
-                Track your document approvals
+                Track documents currently under review
               </p>
             </div>
-            <Link
-              href="/dashboard/student/documents/new"
-              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              + New Document
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/dashboard/student/history"
+                className="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                History
+              </Link>
+              <Link
+                href="/dashboard/student/financial"
+                className="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Financial Docs
+              </Link>
+              <Link
+                href="/dashboard/student/documents/new"
+                className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                + New Document
+              </Link>
+            </div>
           </div>
 
           {docsLoading ? (
@@ -277,9 +319,9 @@ export default function StudentDashboard() {
               <div className="animate-spin h-8 w-8 border-4 border-blue-500 border-t-transparent rounded-full mx-auto"></div>
               <p className="mt-2 text-gray-500">Loading...</p>
             </div>
-          ) : documents && documents.length > 0 ? (
+          ) : inProgressDocuments.length > 0 ? (
             <div className="divide-y">
-              {documents.map((doc) => (
+              {inProgressDocuments.map((doc) => (
                 <div
                   key={doc.id}
                   className="px-6 py-4 hover:bg-gray-50 transition-colors"
@@ -313,7 +355,7 @@ export default function StudentDashboard() {
                           <div
                             key={step.id}
                             className={`h-2 flex-1 rounded-full ${getStepColor(step.status)}`}
-                            title={`${step.assignedUser?.name || 'Pending'} - ${step.status}`}
+                            title={`${getStepAssigneeLabel(step)} - ${step.status}`}
                           />
                         ))}
                       </div>
@@ -324,7 +366,7 @@ export default function StudentDashboard() {
             </div>
           ) : (
             <div className="p-8 text-center">
-              <p className="text-gray-500">No documents yet</p>
+              <p className="text-gray-500">No documents in progress</p>
               <Link
                 href="/dashboard/student/documents/new"
                 className="inline-block mt-4 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
@@ -335,6 +377,16 @@ export default function StudentDashboard() {
           )}
         </div>
       </main>
+
+      <ConfirmModal
+        open={showLogoutModal}
+        title="Confirm Logout"
+        message="Are you sure you want to log out"
+        confirmLabel="Logout"
+        isLoading={isLoggingOut}
+        onCancel={() => setShowLogoutModal(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }
@@ -399,4 +451,8 @@ function getStepColor(status: string): string {
     default:
       return 'bg-gray-200';
   }
+}
+
+function getStepAssigneeLabel(step: Document['steps'][number]): string {
+  return step.assignedUser?.name || step.assignedRole.replace(/_/g, ' ');
 }

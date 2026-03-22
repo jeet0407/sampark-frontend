@@ -1,9 +1,11 @@
 'use client';
 
 import { useAuth } from '@/hooks/useAuth';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
+import { consumeDashboardRefreshFlag } from '@/lib/dashboardRefresh';
 import Link from 'next/link';
+import { useEffect } from 'react';
 
 type Profile = {
   id: string;
@@ -34,6 +36,7 @@ export default function OfficeClerkDashboard() {
     required: true,
     allowedRoles: ['OFFICE_CLERK'],
   });
+  const queryClient = useQueryClient();
 
   const { data: profile } = useQuery({
     queryKey: ['office', 'profile'],
@@ -46,6 +49,16 @@ export default function OfficeClerkDashboard() {
     queryFn: () => apiFetch<PendingDocument[]>('/office/documents/pending'),
     enabled: !!user,
   });
+
+  useEffect(() => {
+    if (!user || !consumeDashboardRefreshFlag('/dashboard/office/office-clerk')) {
+      return;
+    }
+
+    queryClient.invalidateQueries({ queryKey: ['office', 'profile'] });
+    queryClient.invalidateQueries({ queryKey: ['office', 'pending'] });
+    queryClient.invalidateQueries({ queryKey: ['office', 'stats'] });
+  }, [user, queryClient]);
 
   if (isLoading || !user) {
     return (

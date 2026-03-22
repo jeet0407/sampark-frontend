@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
+import ConfirmModal from '@/app/components/ConfirmModal';
 import { logout as logoutApi } from '@/lib/auth';
 
 type OfficeSidebarProps = {
@@ -62,6 +63,8 @@ const navItems = [
 export default function OfficeSidebar({ basePath, title }: OfficeSidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -71,13 +74,18 @@ export default function OfficeSidebar({ basePath, title }: OfficeSidebarProps) {
   }, [pathname]);
 
   const handleLogout = async () => {
+    setIsLoggingOut(true);
     try {
       await logoutApi();
     } catch {
       // Ignore logout errors
     } finally {
+      setShowLogoutModal(false);
+      setIsLoggingOut(false);
       queryClient.clear();
-      router.push('/login');
+      if (pathname !== '/login') {
+        router.replace('/login');
+      }
     }
   };
 
@@ -155,7 +163,7 @@ export default function OfficeSidebar({ basePath, title }: OfficeSidebarProps) {
         {/* Logout */}
         <div className="p-3 border-t border-gray-200">
           <button
-            onClick={handleLogout}
+            onClick={() => setShowLogoutModal(true)}
             className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 w-full transition-colors ${
               !showLabel ? 'justify-center' : ''
             }`}
@@ -207,6 +215,16 @@ export default function OfficeSidebar({ basePath, title }: OfficeSidebarProps) {
       >
         {renderNavContent(false)}
       </aside>
+
+      <ConfirmModal
+        open={showLogoutModal}
+        title="Confirm Logout"
+        message="Are you sure you want to log out"
+        confirmLabel="Logout"
+        isLoading={isLoggingOut}
+        onCancel={() => setShowLogoutModal(false)}
+        onConfirm={handleLogout}
+      />
     </>
   );
 }

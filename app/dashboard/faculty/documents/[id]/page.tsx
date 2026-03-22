@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { markDashboardForRefresh } from '@/lib/dashboardRefresh';
 
 interface Document {
   id: string;
@@ -93,6 +94,7 @@ export default function FacultyDocumentReviewPage() {
       setErrorMessage(null);
       setSuccessMessage('Document approved successfully!');
       setFeedback('');
+      markDashboardForRefresh('/dashboard/faculty');
       // Optimistically update cached document so Action Panel hides instantly
       queryClient.setQueryData(['faculty-document', documentId], (old: Document | undefined) =>
         old ? { ...old, myStep: old.myStep ? { ...old.myStep, status: 'APPROVED', canAct: false } : null } : old,
@@ -123,6 +125,7 @@ export default function FacultyDocumentReviewPage() {
       setSuccessMessage('Document rejected.');
       setFeedback('');
       setShowRejectModal(false);
+      markDashboardForRefresh('/dashboard/faculty');
       // Optimistically update cached document so Action Panel hides instantly
       queryClient.setQueryData(['faculty-document', documentId], (old: Document | undefined) =>
         old ? { ...old, myStep: old.myStep ? { ...old.myStep, status: 'REJECTED', canAct: false } : null } : old,
@@ -378,7 +381,7 @@ export default function FacultyDocumentReviewPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column - Details & Actions */}
         <div className="lg:col-span-1 space-y-6">
-          {/* Document Info */}
+          {/* Document Info
           <div className="bg-white p-6 rounded-lg shadow">
             <h2 className="text-xl font-semibold mb-4">Document Information</h2>
             <div className="space-y-3 text-sm">
@@ -411,7 +414,7 @@ export default function FacultyDocumentReviewPage() {
                 </div>
               )}
             </div>
-          </div>
+          </div> */}
 
           {/* Action Panel */}
           {canAct && (

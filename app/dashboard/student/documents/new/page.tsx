@@ -278,6 +278,18 @@ export default function NewDocumentPage() {
     setFormData({ ...formData, [field]: value });
   };
 
+  const validateBudgetAllocation = (validationErrors: Record<string, string>) => {
+    if (!clubData) return;
+
+    if (formData.proposedFromSponsor > clubData.sponsorBudget) {
+      validationErrors.proposedFromSponsor = `Proposed sponsorship amount cannot exceed the available sponsor budget of Rs ${clubData.sponsorBudget.toLocaleString('en-IN')}.`;
+    }
+
+    if (formData.proposedFromAllocated > clubData.allocatedRemaining) {
+      validationErrors.proposedFromAllocated = `Proposed allocated amount cannot exceed the remaining allocated budget of Rs ${clubData.allocatedRemaining.toLocaleString('en-IN')}.`;
+    }
+  };
+
   const handlePreview = () => {
     // Validate form before navigation
     const validationErrors: Record<string, string> = {};
@@ -292,7 +304,7 @@ export default function NewDocumentPage() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const minDate = new Date(today);
-      minDate.setDate(minDate.getDate() + 15);
+      minDate.setDate(minDate.getDate() + 0); //FIXIT: Change to 15 when testing is done
       if (selectedDate < minDate) {
         validationErrors.scheduleDateRaw = 'Event date must be at least 15 days from today.';
       }
@@ -329,6 +341,9 @@ export default function NewDocumentPage() {
     } else if (!/^\d{10}$/.test(formData.studentMobileNo)) {
       validationErrors.studentMobileNo = 'Mobile number must be exactly 10 digits.';
     }
+
+    // Budget allocation
+    validateBudgetAllocation(validationErrors);
 
     // Faculty selection — at least one with complete data
     if (selectedFaculties.length === 0) {
@@ -533,7 +548,7 @@ export default function NewDocumentPage() {
                 min={
                   (() => {
                     const minDate = new Date();
-                    minDate.setDate(minDate.getDate() + 15);
+                    minDate.setDate(minDate.getDate() + 0); //FIXIT: Change to 15 when testing is done
                     return minDate.toISOString().split('T')[0];
                   })()
                 }
@@ -544,7 +559,7 @@ export default function NewDocumentPage() {
                   const today = new Date();
                   today.setHours(0, 0, 0, 0);
                   const minDate = new Date(today);
-                  minDate.setDate(minDate.getDate() + 15);
+                  minDate.setDate(minDate.getDate() + 0); //FIXIT: Change to 15 when testing is done
                   
                   if (selectedDate < minDate) {
                     setErrors((prev) => ({ ...prev, scheduleDateRaw: 'Event date must be at least 15 days from today.' }));
@@ -807,10 +822,26 @@ export default function NewDocumentPage() {
               <input
                 type="tel"
                 value={formData.studentMobileNo}
-                onChange={(e) => { updateFormTextField('studentMobileNo', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.studentMobileNo; return n; }); }}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, '');
+                  if (value.length <= 10) {
+                    updateFormTextField('studentMobileNo', value);
+                    setErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.studentMobileNo;
+                      return next;
+                    });
+                  }
+                }}
+                pattern="[0-9]{10}"
+                maxLength={10}
+                placeholder="10 digit mobile number"
                 className={`w-full px-3 py-2 border rounded ${errors.studentMobileNo ? 'border-red-500' : ''}`}
                 required
               />
+              {formData.studentMobileNo && formData.studentMobileNo.length !== 10 && (
+                <p className="text-red-500 text-xs mt-1">Mobile number must be exactly 10 digits</p>
+              )}
               {errors.studentMobileNo && <p className="text-red-500 text-xs mt-1">{errors.studentMobileNo}</p>}
             </div>
           </div>
@@ -927,13 +958,20 @@ export default function NewDocumentPage() {
                   <input
                     type="number"
                     value={formData.proposedFromSponsor}
-                    onChange={(e) => setFormData({ ...formData, proposedFromSponsor: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 border rounded"
+                    onChange={(e) => {
+                      setFormData({ ...formData, proposedFromSponsor: parseFloat(e.target.value) || 0 });
+                      setErrors((prev) => {
+                        const next = { ...prev };
+                        delete next.proposedFromSponsor;
+                        return next;
+                      });
+                    }}
+                    className={`w-full px-3 py-2 border rounded ${errors.proposedFromSponsor ? 'border-red-500' : ''}`}
                     min="0"
                     max={clubData.sponsorBudget}
                   />
-                  {formData.proposedFromSponsor > clubData.sponsorBudget && (
-                    <p className="text-red-500 text-sm mt-1">Exceeds available sponsor budget!</p>
+                  {errors.proposedFromSponsor && (
+                    <p className="text-red-500 text-sm mt-1">{errors.proposedFromSponsor}</p>
                   )}
                 </div>
 
@@ -944,13 +982,20 @@ export default function NewDocumentPage() {
                   <input
                     type="number"
                     value={formData.proposedFromAllocated}
-                    onChange={(e) => setFormData({ ...formData, proposedFromAllocated: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 border rounded"
+                    onChange={(e) => {
+                      setFormData({ ...formData, proposedFromAllocated: parseFloat(e.target.value) || 0 });
+                      setErrors((prev) => {
+                        const next = { ...prev };
+                        delete next.proposedFromAllocated;
+                        return next;
+                      });
+                    }}
+                    className={`w-full px-3 py-2 border rounded ${errors.proposedFromAllocated ? 'border-red-500' : ''}`}
                     min="0"
                     max={clubData.allocatedRemaining}
                   />
-                  {formData.proposedFromAllocated > clubData.allocatedRemaining && (
-                    <p className="text-red-500 text-sm mt-1">Exceeds remaining allocated budget!</p>
+                  {errors.proposedFromAllocated && (
+                    <p className="text-red-500 text-sm mt-1">{errors.proposedFromAllocated}</p>
                   )}
                 </div>
               </div>

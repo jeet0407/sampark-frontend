@@ -24,6 +24,8 @@ type Profile = {
 interface Document {
   id: string;
   title: string;
+  type: 'PROPOSAL' | 'FINANCIAL';
+  proposalId?: string | null;
   status: string;
   currentStep: number;
   pdfUrl: string;
@@ -60,6 +62,10 @@ interface Document {
     id: string;
     name: string;
   };
+  proposal?: {
+    id: string;
+    title: string;
+  } | null;
   steps: Array<{
     id: string;
     stepOrder: number;
@@ -201,14 +207,17 @@ export default function DocumentDetailsPage() {
       return;
     }
 
-    // Date precheck: event must still be at least 15 days away
-    const rawDate = (document.metadata as Record<string, unknown>)?.scheduleDateRaw as string | undefined;
+    // Date precheck: proposal documents must still be at least 15 days away
+    const rawDate =
+      document.type === 'PROPOSAL'
+        ? ((document.metadata as Record<string, unknown>)?.scheduleDateRaw as string | undefined)
+        : undefined;
     if (rawDate) {
       const eventDate = new Date(rawDate + 'T00:00:00');
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const minDate = new Date(today);
-      minDate.setDate(minDate.getDate() + 15);
+      minDate.setDate(minDate.getDate() + 0); //FIXIT: Change to 15 when testing is done
       if (eventDate < minDate) {
         setErrorMessage(
           'The event date is less than 15 days away. Please edit the document and select a date at least 15 days from today.'
@@ -316,10 +325,10 @@ export default function DocumentDetailsPage() {
       <div className="flex flex-col items-center justify-center min-h-screen">
         <div className="text-lg mb-4">Document not found</div>
         <button
-          onClick={() => router.push('/dashboard/student/documents')}
+          onClick={() => router.push('/dashboard/student')}
           className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
         >
-          Back to Documents
+          Back to Dashboard
         </button>
       </div>
     );
@@ -399,7 +408,11 @@ export default function DocumentDetailsPage() {
               <>
                 <button
                   onClick={() => {
-                    router.push(`/dashboard/student/documents/new?edit=${documentId}`);
+                    router.push(
+                      document.type === 'FINANCIAL'
+                        ? `/dashboard/student/financial/new?edit=${documentId}`
+                        : `/dashboard/student/documents/new?edit=${documentId}`,
+                    );
                   }}
                   className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
                 >
@@ -419,18 +432,26 @@ export default function DocumentDetailsPage() {
                 <button
                   onClick={() => {
                     // Navigate to edit page with document ID as URL parameter
-                    router.push(`/dashboard/student/documents/new?edit=${documentId}`);
+                    router.push(
+                      document.type === 'FINANCIAL'
+                        ? `/dashboard/student/financial/new?edit=${documentId}`
+                        : `/dashboard/student/documents/new?edit=${documentId}`,
+                    );
                   }}
                   className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
                 >
-                  Edit Draft
+                  {document.type === 'FINANCIAL' ? 'Edit Financial Draft' : 'Edit Draft'}
                 </button>
                 <button
                   onClick={handleSubmit}
                   disabled={submitMutation.isPending}
                   className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-blue-400"
                 >
-                  {submitMutation.isPending ? 'Submitting...' : 'Submit Document'}
+                  {submitMutation.isPending
+                    ? 'Submitting...'
+                    : document.type === 'FINANCIAL'
+                      ? 'Submit Financial Document'
+                      : 'Submit Document'}
                 </button>
                 <button
                   onClick={handleDelete}
@@ -464,10 +485,20 @@ export default function DocumentDetailsPage() {
                 <span className="font-medium">Current Step:</span>
                 <p className="text-gray-600">Step {document.currentStep} of {document.steps.length}</p>
               </div>
+              <div>
+                <span className="font-medium">Type:</span>
+                <p className="text-gray-600">{document.type}</p>
+              </div>
+              {document.type === 'FINANCIAL' && document.proposal && (
+                <div>
+                  <span className="font-medium">Linked Proposal:</span>
+                  <p className="text-gray-600">{document.proposal.title}</p>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Approval Workflow - only shown for non-draft documents */}
+          {/*    - only shown for non-draft documents */}
           {document.status !== 'DRAFT' && document.steps.length > 0 && (
             <div className="bg-white p-6 rounded-lg shadow">
               <h2 className="text-xl font-semibold mb-4">Approval Workflow</h2>

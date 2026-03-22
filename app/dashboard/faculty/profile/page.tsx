@@ -4,6 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
 import SignatureManager from '@/app/components/SignatureManager';
+import Link from 'next/link';
 
 type Profile = {
   id: string;
@@ -36,18 +37,29 @@ export default function FacultyProfilePage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm border-b">
+      <header className="bg-black shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Profile</h1>
-              <p className="text-sm text-gray-500 mt-1">
-                Manage your profile and signature
-              </p>
+            
+            <div className="flex items-center gap-4">
+              <Link
+                href="/dashboard/faculty"
+                className="text-neutral-400 hover:text-white transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
+                </svg>
+              </Link>
+              <div>
+                <p className="text-xs tracking-widest uppercase text-neutral-400">Profile</p>
+                <h1 className="text-xl font-bold">Signature Update/Upload</h1>
+              </div>
             </div>
+     
+            
             <button
               onClick={logout}
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900"
+              className="px-4 py-2 text-sm font-medium text-gray-400 hover:text-white"
             >
               Logout
             </button>

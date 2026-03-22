@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { markDashboardForRefresh } from '@/lib/dashboardRefresh';
 import type { UserRole } from '@/lib/auth';
 
 interface Document {
@@ -148,6 +149,7 @@ export default function OfficeDocumentReview({
       setErrorMessage(null);
       setSuccessMessage('Document approved successfully!');
       setFeedback('');
+      markDashboardForRefresh(dashboardPath);
       // Optimistically update cached document so Action Panel hides instantly
       queryClient.setQueryData(['office-document', documentId], (old: Document | undefined) =>
         old ? { ...old, myStep: old.myStep ? { ...old.myStep, status: 'APPROVED', canAct: false } : null } : old,
@@ -178,6 +180,7 @@ export default function OfficeDocumentReview({
       setSuccessMessage('Document rejected.');
       setFeedback('');
       setShowRejectModal(false);
+      markDashboardForRefresh(dashboardPath);
       // Optimistically update cached document so Action Panel hides instantly
       queryClient.setQueryData(['office-document', documentId], (old: Document | undefined) =>
         old ? { ...old, myStep: old.myStep ? { ...old.myStep, status: 'REJECTED', canAct: false } : null } : old,
@@ -256,7 +259,6 @@ export default function OfficeDocumentReview({
     }
 
     setErrorMessage(null);
-    setSuccessMessage(null);
     rejectMutation.mutate({ feedback });
   };
 
@@ -306,7 +308,7 @@ export default function OfficeDocumentReview({
     <div className="max-w-6xl mx-auto p-6 text-black">
       {/* Processing Overlay — blocks all interaction */}
       {isProcessing && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+        <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center">
             <div className="relative mx-auto w-16 h-16 mb-5">
               <div className="absolute inset-0 rounded-full border-4 border-neutral-200"></div>
@@ -434,7 +436,7 @@ export default function OfficeDocumentReview({
         {/* Left Column - Details & Actions */}
         <div className="lg:col-span-1 space-y-6">
           {/* Document Info */}
-          <div className="bg-white p-6 rounded-lg shadow">
+          {/* <div className="bg-white p-6 rounded-lg shadow">
             <h2 className="text-xl font-semibold mb-4">Document Information</h2>
             <div className="space-y-3 text-sm">
               <div>
@@ -466,7 +468,7 @@ export default function OfficeDocumentReview({
                 </div>
               )}
             </div>
-          </div>
+          </div> */}
 
           {/* Action Panel */}
           {canAct && (
