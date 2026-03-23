@@ -529,8 +529,8 @@ export default function DocumentDetailsPage() {
                         {step.assignedRole}
                       </p>
                       {step.feedback && (
-                        <p className="text-xs text-gray-600 mt-1 italic">
-                          {step.feedback}
+                        <p className="mt-1 text-sm text-yellow-600 italic">
+                          &ldquo;{step.feedback}&rdquo;
                         </p>
                       )}
                       {step.actedAt && (
