@@ -521,7 +521,7 @@ export default function NewDocumentPage() {
                 type="text"
                 value={formData.chapterCode}
                 onChange={(e) => { updateFormTextField('chapterCode', e.target.value); setErrors((prev) => { const n = { ...prev }; delete n.chapterCode; return n; }); }}
-                placeholder="e.g., CSI, IEEE, etc."
+                placeholder="e.g., 047/007"
                 className={`w-full px-3 py-2 border rounded ${errors.chapterCode ? 'border-red-500' : ''}`}
                 required
               />
@@ -794,7 +794,7 @@ export default function NewDocumentPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1">Roll No</label>
+              <label className="block text-sm font-medium mb-1">Admission No</label>
               <input
                 type="text"
                 value={formData.studentRollNo}

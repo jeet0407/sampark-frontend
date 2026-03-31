@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
@@ -61,12 +61,13 @@ export default function FacultyDocumentReviewPage() {
   const documentId = params.id as string;
 
   const { user } = useAuth({ required: true, allowedRoles: ['FACULTY', 'SUPER_ADMIN'] });
-  const [pdfUrl, setPdfUrl] = useState<string>('');
   const [feedback, setFeedback] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isPdfFrameLoading, setIsPdfFrameLoading] = useState(false);
+  const [trackedPdfUrl, setTrackedPdfUrl] = useState('');
 
   // Fetch profile to check signature
   const { data: profile } = useQuery<Profile>({
@@ -90,7 +91,7 @@ export default function FacultyDocumentReviewPage() {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setErrorMessage(null);
       setSuccessMessage('Document approved successfully!');
       setFeedback('');
@@ -99,9 +100,10 @@ export default function FacultyDocumentReviewPage() {
       queryClient.setQueryData(['faculty-document', documentId], (old: Document | undefined) =>
         old ? { ...old, myStep: old.myStep ? { ...old.myStep, status: 'APPROVED', canAct: false } : null } : old,
       );
-      queryClient.invalidateQueries({ queryKey: ['faculty-document', documentId] });
-      queryClient.invalidateQueries({ queryKey: ['faculty', 'pending'] });
-      queryClient.invalidateQueries({ queryKey: ['faculty', 'stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['faculty-document', documentId] });
+      await queryClient.invalidateQueries({ queryKey: ['faculty', 'pending'] });
+      await queryClient.invalidateQueries({ queryKey: ['faculty', 'stats'] });
+      await documentQuery.refetch();
     },
     onError: (error: Error) => {
       const msg = error instanceof ApiError ? error.message : 'Failed to approve document.';
@@ -120,7 +122,7 @@ export default function FacultyDocumentReviewPage() {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setErrorMessage(null);
       setSuccessMessage('Document rejected.');
       setFeedback('');
@@ -130,9 +132,10 @@ export default function FacultyDocumentReviewPage() {
       queryClient.setQueryData(['faculty-document', documentId], (old: Document | undefined) =>
         old ? { ...old, myStep: old.myStep ? { ...old.myStep, status: 'REJECTED', canAct: false } : null } : old,
       );
-      queryClient.invalidateQueries({ queryKey: ['faculty-document', documentId] });
-      queryClient.invalidateQueries({ queryKey: ['faculty', 'pending'] });
-      queryClient.invalidateQueries({ queryKey: ['faculty', 'stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['faculty-document', documentId] });
+      await queryClient.invalidateQueries({ queryKey: ['faculty', 'pending'] });
+      await queryClient.invalidateQueries({ queryKey: ['faculty', 'stats'] });
+      await documentQuery.refetch();
     },
     onError: (error: Error) => {
       const msg = error instanceof ApiError ? error.message : 'Failed to reject document.';
@@ -140,47 +143,12 @@ export default function FacultyDocumentReviewPage() {
     },
   });
 
-  // Fetch PDF blob
-  useEffect(() => {
-    if (!documentId || !documentQuery.data?.pdfUrl) return;
+  const activePdfUrl = documentQuery.data?.pdfUrl ?? '';
 
-    let isCancelled = false;
-
-    const fetchPdf = async () => {
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/faculty/documents/${documentId}/pdf`,
-          { credentials: 'include' },
-        );
-
-        if (!response.ok) {
-          if (response.status === 404 || response.status === 403) return;
-          throw new Error('Failed to fetch PDF');
-        }
-
-        const blob = await response.blob();
-        if (!isCancelled) {
-          const objectUrl = URL.createObjectURL(blob);
-          setPdfUrl((prevUrl) => {
-            if (prevUrl && prevUrl.startsWith('blob:')) URL.revokeObjectURL(prevUrl);
-            return objectUrl;
-          });
-        }
-      } catch (error) {
-        console.error('Error loading PDF:', error);
-      }
-    };
-
-    fetchPdf();
-
-    return () => {
-      isCancelled = true;
-      setPdfUrl((prevUrl) => {
-        if (prevUrl && prevUrl.startsWith('blob:')) URL.revokeObjectURL(prevUrl);
-        return '';
-      });
-    };
-  }, [documentId, documentQuery.data?.pdfUrl]);
+  if (activePdfUrl !== trackedPdfUrl) {
+    setTrackedPdfUrl(activePdfUrl);
+    setIsPdfFrameLoading(Boolean(activePdfUrl));
+  }
 
   const handleApprove = () => {
     if (!profile?.signatureUrl) {
@@ -261,12 +229,18 @@ export default function FacultyDocumentReviewPage() {
               <div className="absolute inset-0 rounded-full border-4 border-black border-t-transparent animate-spin"></div>
             </div>
             <h3 className="text-lg font-semibold text-black mb-2">
-              {approveMutation.isPending ? 'Approving Document...' : 'Rejecting Document...'}
+              {approveMutation.isPending
+                ? 'Approving Document...'
+                : rejectMutation.isPending
+                  ? 'Rejecting Document...'
+                  : 'Processing...'}
             </h3>
             <p className="text-sm text-neutral-500">
               {approveMutation.isPending
                 ? 'Embedding signature and generating updated PDF. This may take a moment.'
-                : 'Processing rejection. Please wait...'}
+                : rejectMutation.isPending
+                  ? 'Processing rejection. Please wait...'
+                  : 'Please wait...'}
             </p>
            
           </div>
@@ -473,14 +447,18 @@ export default function FacultyDocumentReviewPage() {
             <div className={`p-6 rounded-lg shadow border-2 ${
               document.myStep.status === 'APPROVED' ? 'border-green-200 bg-green-50' :
               document.myStep.status === 'REJECTED' ? 'border-red-200 bg-red-50' :
+              document.myStep.status === 'SKIPPED_ON_LEAVE' ? 'border-red-200 bg-red-50' :
               'border-gray-200 bg-gray-50'
             }`}>
               <p className={`text-sm font-semibold ${
                 document.myStep.status === 'APPROVED' ? 'text-green-700' :
                 document.myStep.status === 'REJECTED' ? 'text-red-700' :
+                document.myStep.status === 'SKIPPED_ON_LEAVE' ? 'text-red-700' :
                 'text-gray-700'
               }`}>
-                You have already {document.myStep.status.toLowerCase()} this document at step {document.myStep.stepOrder}.
+                {document.myStep.status === 'SKIPPED_ON_LEAVE'
+                  ? `This step was skipped automatically because you were on leave at step ${document.myStep.stepOrder}.`
+                  : `You have already ${document.myStep.status.toLowerCase()} this document at step ${document.myStep.stepOrder}.`}
               </p>
             </div>
           )}
@@ -534,11 +512,15 @@ export default function FacultyDocumentReviewPage() {
                         </span>
                       </div>
                       <p className="text-xs text-gray-500 mt-1">{step.assignedRole}</p>
-                      {step.feedback && (
+                      {step.status === 'SKIPPED_ON_LEAVE' ? (
+                        <p className="mt-1 text-sm font-semibold text-red-600">
+                          Faculty on Leave
+                        </p>
+                      ) : step.feedback ? (
                         <p className="mt-1 text-sm text-yellow-600 italic font-semibold">
                           &ldquo;{step.feedback}&rdquo;
                         </p>
-                      )}
+                      ) : null}
                       {step.actedAt && (
                         <p className="text-xs text-gray-400 mt-1">
                           {new Date(step.actedAt).toLocaleString()}
@@ -555,13 +537,20 @@ export default function FacultyDocumentReviewPage() {
         {/* Right Column - PDF Viewer */}
         <div className="lg:col-span-2">
           <div className="bg-white p-4 rounded-lg shadow">
-            <h2 className="text-xl font-semibold mb-4">Document PDF</h2>
-            {pdfUrl ? (
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xl font-semibold">Document PDF</h2>
+              {isPdfFrameLoading && (
+                <p className="text-sm text-gray-500">Loading latest PDF...</p>
+              )}
+            </div>
+            {document.pdfUrl ? (
               <div className="border rounded" style={{ height: '800px' }}>
                 <iframe
-                  src={pdfUrl}
+                  key={document.pdfUrl}
+                  src={document.pdfUrl}
                   className="w-full h-full"
                   title="Document PDF"
+                  onLoad={() => setIsPdfFrameLoading(false)}
                 />
               </div>
             ) : (

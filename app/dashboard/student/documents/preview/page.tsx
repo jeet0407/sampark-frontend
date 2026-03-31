@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { markDashboardForRefresh } from '@/lib/dashboardRefresh';
 
 type Profile = {
   id: string;
@@ -153,7 +154,9 @@ export default function DocumentPreviewPage() {
       localStorage.removeItem('editingDocumentId');
       sessionStorage.removeItem('activeDocumentSession');
       sessionStorage.removeItem('previewDocumentData');
-      queryClient.invalidateQueries({ queryKey: ['student-documents'] });
+      markDashboardForRefresh('/dashboard/student');
+      queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
+      queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
       router.push(`/dashboard/student/documents/${data.document.id}`);
     },
     onError: (error: Error) => {
@@ -215,6 +218,9 @@ export default function DocumentPreviewPage() {
 
   const handleGoBack = () => {
     sessionStorage.removeItem('previewDocumentData');
+    markDashboardForRefresh('/dashboard/student');
+    queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
+    queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
     router.push('/dashboard/student');
   };
 

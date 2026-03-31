@@ -1,10 +1,11 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { markDashboardForRefresh } from '@/lib/dashboardRefresh';
 
 type Profile = {
   id: string;
@@ -66,6 +67,16 @@ interface Document {
     id: string;
     title: string;
   } | null;
+  deadline?: {
+    state: 'RUNNING' | 'PAUSED' | 'EXPIRED' | 'COMPLETED';
+    deadlineAt: string | null;
+    extendedDeadlineAt: string | null;
+    isDeadlineExtended: boolean;
+    isExpired: boolean;
+    isPaused: boolean;
+    daysLeft: number;
+    remainingMs: number;
+  } | null;
   steps: Array<{
     id: string;
     stepOrder: number;
@@ -88,9 +99,10 @@ export default function DocumentDetailsPage() {
   const documentId = params.id as string;
   
   const { user } = useAuth({ required: true, allowedRoles: ['STUDENT_HEAD'] });
-  const [pdfUrl, setPdfUrl] = useState<string>('');
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isPdfFrameLoading, setIsPdfFrameLoading] = useState(false);
+  const [trackedPdfUrl, setTrackedPdfUrl] = useState('');
 
   // Fetch profile to check signature
   const { data: profile } = useQuery<Profile>({
@@ -114,11 +126,14 @@ export default function DocumentDetailsPage() {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setErrorMessage(null);
       alert('Document submitted successfully!');
-      queryClient.invalidateQueries({ queryKey: ['student-document', documentId] });
-      queryClient.invalidateQueries({ queryKey: ['student-documents'] });
+      markDashboardForRefresh('/dashboard/student');
+      await queryClient.invalidateQueries({ queryKey: ['student-document', documentId] });
+      await queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
+      await queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
+      await documentQuery.refetch();
     },
     onError: (error: Error) => {
       console.error('Error submitting document:', error);
@@ -136,6 +151,7 @@ export default function DocumentDetailsPage() {
     mutationFn: () =>
       apiFetch(`/student/documents/${documentId}`, { method: 'DELETE' }),
     onSuccess: () => {
+      markDashboardForRefresh('/dashboard/student');
       // Redirect immediately to prevent API errors on deleted document
       router.push('/dashboard/student?deleted=true');
     },
@@ -146,56 +162,13 @@ export default function DocumentDetailsPage() {
     },
   });
 
-  // Fetch PDF blob
-  useEffect(() => {
-    if (!documentId || !documentQuery.data?.pdfUrl || deleteMutation.isPending) return;
-    // PREVIEW documents don't have a PDF
-    if (documentQuery.data?.status === 'PREVIEW') return;
+  const activePdfUrl =
+    documentQuery.data?.status !== 'PREVIEW' ? (documentQuery.data?.pdfUrl ?? '') : '';
 
-    let isCancelled = false;
-
-    const fetchPdf = async () => {
-      try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/student/documents/${documentId}/pdf`, {
-          credentials: 'include',
-        });
-        
-        if (!response.ok) {
-          // Don't throw error if document was deleted or not found
-          if (response.status === 404 || response.status === 403) {
-            console.log('Document not accessible');
-            return;
-          }
-          throw new Error('Failed to fetch PDF');
-        }
-        
-        const blob = await response.blob();
-        if (!isCancelled) {
-          const objectUrl = URL.createObjectURL(blob);
-          setPdfUrl(prevUrl => {
-            if (prevUrl && prevUrl.startsWith('blob:')) {
-              URL.revokeObjectURL(prevUrl);
-            }
-            return objectUrl;
-          });
-        }
-      } catch (error) {
-        console.error('Error loading PDF:', error);
-      }
-    };
-
-    fetchPdf();
-
-    return () => {
-      isCancelled = true;
-      setPdfUrl(prevUrl => {
-        if (prevUrl && prevUrl.startsWith('blob:')) {
-          URL.revokeObjectURL(prevUrl);
-        }
-        return '';
-      });
-    };
-  }, [documentId, documentQuery.data?.pdfUrl, documentQuery.data?.status, deleteMutation.isPending]);
+  if (activePdfUrl !== trackedPdfUrl) {
+    setTrackedPdfUrl(activePdfUrl);
+    setIsPdfFrameLoading(Boolean(activePdfUrl));
+  }
 
   const handleSubmit = async () => {
     const document = documentQuery.data;
@@ -258,6 +231,13 @@ export default function DocumentDetailsPage() {
     deleteMutation.mutate();
   };
 
+  const handleBackToDashboard = () => {
+    markDashboardForRefresh('/dashboard/student');
+    queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
+    queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
+    router.push('/dashboard/student');
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'PREVIEW':
@@ -270,6 +250,8 @@ export default function DocumentDetailsPage() {
         return 'bg-green-100 text-green-800';
       case 'REJECTED':
         return 'bg-red-100 text-red-800';
+      case 'CLOSED':
+        return 'bg-gray-200 text-gray-800';
       default:
         return 'bg-gray-100 text-gray-800';
     }
@@ -325,7 +307,7 @@ export default function DocumentDetailsPage() {
       <div className="flex flex-col items-center justify-center min-h-screen">
         <div className="text-lg mb-4">Document not found</div>
         <button
-          onClick={() => router.push('/dashboard/student')}
+          onClick={handleBackToDashboard}
           className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
         >
           Back to Dashboard
@@ -386,10 +368,16 @@ export default function DocumentDetailsPage() {
         </div>
       )}
 
+      {documentQuery.data?.status === 'CLOSED' && documentQuery.data?.type === 'FINANCIAL' && (
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+          This financial approval reached the 30 day limit, the workflow was closed, and it cannot be reopened or submitted again.
+        </div>
+      )}
+
       {/* Header */}
       <div className="mb-6">
         <button
-          onClick={() => router.push('/dashboard/student')}
+          onClick={handleBackToDashboard}
           className="mb-4 text-blue-600 hover:text-blue-700"
         >
           ← Back to Dashboard
@@ -462,6 +450,16 @@ export default function DocumentDetailsPage() {
                 </button>
               </>
             )}
+            {document.status === 'REJECTED' && document.type === 'FINANCIAL' && !document.deadline?.isExpired && (
+              <button
+                onClick={() => {
+                  router.push(`/dashboard/student/financial/new?edit=${documentId}`);
+                }}
+                className="px-4 py-2 bg-amber-500 text-white rounded hover:bg-amber-600"
+              >
+                Rework Financial Document
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -494,6 +492,24 @@ export default function DocumentDetailsPage() {
                   <span className="font-medium">Linked Proposal:</span>
                   <p className="text-gray-600">{document.proposal.title}</p>
                 </div>
+              )}
+              {document.type === 'FINANCIAL' && document.deadline?.deadlineAt && (
+                <>
+                  <div>
+                    <span className="font-medium">Deadline State:</span>
+                    <p className="text-gray-600">{document.deadline.state}</p>
+                  </div>
+                  <div>
+                    <span className="font-medium">Current Deadline:</span>
+                    <p className="text-gray-600">
+                      {new Date(document.deadline.deadlineAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="font-medium">Days Left:</span>
+                    <p className="text-gray-600">{document.deadline.daysLeft}</p>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -528,11 +544,15 @@ export default function DocumentDetailsPage() {
                       <p className="text-xs text-gray-500 mt-1">
                         {step.assignedRole}
                       </p>
-                      {step.feedback && (
+                      {step.status === 'SKIPPED_ON_LEAVE' ? (
+                        <p className="mt-1 text-sm font-semibold text-red-600">
+                          Faculty on Leave
+                        </p>
+                      ) : step.feedback ? (
                         <p className="mt-1 text-sm text-yellow-600 italic">
                           &ldquo;{step.feedback}&rdquo;
                         </p>
-                      )}
+                      ) : null}
                       {step.actedAt && (
                         <p className="text-xs text-gray-400 mt-1">
                           {new Date(step.actedAt).toLocaleString()}
@@ -549,18 +569,25 @@ export default function DocumentDetailsPage() {
         {/* Right Column - PDF Viewer */}
         <div className="lg:col-span-2">
           <div className="bg-white p-4 rounded-lg shadow">
-            <h2 className="text-xl font-semibold mb-4">Document PDF</h2>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xl font-semibold">Document PDF</h2>
+              {isPdfFrameLoading && (
+                <p className="text-sm text-gray-500">Loading latest PDF...</p>
+              )}
+            </div>
             {document.status === 'PREVIEW' ? (
               <div className="text-center py-20">
                 <p className="text-gray-600 mb-2">PDF not yet generated for preview documents.</p>
                 <p className="text-sm text-gray-500">Edit this document and save to draft to generate the PDF with your embedded signature.</p>
               </div>
-            ) : pdfUrl ? (
+            ) : document.pdfUrl ? (
               <div className="border rounded" style={{ height: '800px' }}>
                 <iframe
-                  src={pdfUrl}
+                  key={document.pdfUrl}
+                  src={document.pdfUrl}
                   className="w-full h-full"
                   title="Document PDF"
+                  onLoad={() => setIsPdfFrameLoading(false)}
                 />
               </div>
             ) : (

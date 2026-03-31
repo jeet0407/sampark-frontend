@@ -10,7 +10,7 @@ import Pagination from '@/app/components/Pagination';
 type Document = {
   id: string;
   title: string;
-  status: 'DRAFT' | 'IN_PROGRESS' | 'APPROVED' | 'REJECTED';
+  status: 'DRAFT' | 'IN_PROGRESS' | 'APPROVED' | 'REJECTED' | 'CLOSED';
   currentStep: number;
   pdfUrl: string;
   createdAt: string;
@@ -229,6 +229,13 @@ function DocStatusBadge({ status }: { status: string }) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
         In Progress
+      </span>
+    );
+  }
+  if (status === 'CLOSED') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full bg-neutral-200 text-neutral-700">
+        Closed
       </span>
     );
   }

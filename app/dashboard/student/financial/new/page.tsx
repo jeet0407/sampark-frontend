@@ -5,11 +5,17 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { sanitizeFormData } from '@/lib/sanitize';
 
 interface Faculty {
   id: string;
   name: string;
   department: string;
+}
+
+interface ClubData {
+  sponsorBudget: number;
+  allocatedBudget: number;
 }
 
 interface EligibleProposal {
@@ -21,6 +27,12 @@ interface EligibleProposal {
   chapterCode: string;
   eventTitle: string;
   estimatedCost: number;
+  facultySignatures?: Array<{
+    facultyId: string;
+    designation: string;
+    mobileNumber: string;
+  }>;
+  needsDirectorSignature?: boolean;
   existingFinancial: {
     id: string;
     status: string;
@@ -30,6 +42,14 @@ interface EligibleProposal {
   canCreateFinancial: boolean;
 }
 
+type FinancialDocumentSupplierItem = {
+  supplierName: string;
+  quantity: number | '-';
+  rateWithGst: number | '-';
+  totalAmount: number;
+  remarks?: string;
+};
+
 interface FinancialDocumentDetails {
   id: string;
   type: 'FINANCIAL';
@@ -38,13 +58,7 @@ interface FinancialDocumentDetails {
     tenderId?: string;
     tenderRefNo?: string;
     modeOfProcurement?: string;
-    supplierItems?: Array<{
-      supplierName: string;
-      quantity: number;
-      rateWithGst: number;
-      totalAmount: number;
-      remarks?: string;
-    }>;
+    supplierItems?: FinancialDocumentSupplierItem[];
     facultySignatures?: Array<{
       facultyId: string;
       designation: string;
@@ -73,20 +87,93 @@ interface FinancialDocumentDetails {
   };
 }
 
-type SupplierRow = {
+type SupplierFormRow = {
   supplierName: string;
-  quantity: number;
-  rateWithGst: number;
+  quantity: string;
+  rateWithGst: string;
   totalAmount: number;
   remarks: string;
 };
 
-const emptySupplierRow = (): SupplierRow => ({
+const emptySupplierRow = (): SupplierFormRow => ({
   supplierName: '',
-  quantity: 1,
-  rateWithGst: 0,
+  quantity: '1',
+  rateWithGst: '0',
   totalAmount: 0,
   remarks: '',
+});
+
+const TENDER_DETAILS_MAX_LENGTH = 30;
+const SUPPLIER_TEXT_MAX_LENGTH = 35;
+const BILL_PDF_MAX_SIZE = 10 * 1024 * 1024;
+
+const sanitizeTypingText = (value: string, maxLength: number): string =>
+  value
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
+    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+    .replace(/\s*on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi, '')
+    .replace(/(?:javascript|data)\s*:/gi, '')
+    .replace(/<\/?[^>]+(>|$)/g, '')
+    .replace(/[\r\n\t]/g, ' ')
+    .slice(0, maxLength);
+
+const sanitizeTenderInput = (value: string): string =>
+  sanitizeTypingText(value, TENDER_DETAILS_MAX_LENGTH);
+
+const sanitizeSupplierInput = (value: string): string =>
+  sanitizeTypingText(value, SUPPLIER_TEXT_MAX_LENGTH);
+
+const sanitizeNumericInput = (
+  value: string,
+  { allowDecimal = false }: { allowDecimal?: boolean } = {},
+): string => {
+  const sanitized = sanitizeTypingText(value, 30).replace(
+    allowDecimal ? /[^0-9.-]/g : /[^0-9-]/g,
+    '',
+  );
+  const digitsOnly = sanitized.replace(/[^0-9]/g, '');
+  if (digitsOnly.length === 0 && sanitized.includes('-')) {
+    return '-';
+  }
+
+  const withoutLeadingDashes = sanitized.replace(/^-+/, '');
+  const collapsedDashes = withoutLeadingDashes.replace(/-+/g, '-');
+
+  if (!allowDecimal) {
+    return collapsedDashes;
+  }
+
+  const withoutExtraDashes = collapsedDashes;
+  const [integerPart, ...decimalParts] = withoutExtraDashes.split('.');
+  return decimalParts.length > 0
+    ? `${integerPart}.${decimalParts.join('')}`
+    : withoutExtraDashes;
+};
+
+const parseSanitizedNumber = (value: string): number => {
+  if (!value.trim()) {
+    return 0;
+  }
+
+  const parsed = Number(value.replace(/-/g, ''));
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const isDashPlaceholder = (value: string): boolean => value.trim() === '-';
+
+const toSupplierPayloadItem = (
+  item: SupplierFormRow,
+): FinancialDocumentSupplierItem => ({
+  supplierName: sanitizeSupplierInput(item.supplierName),
+  quantity: isDashPlaceholder(item.quantity)
+    ? '-'
+    : parseSanitizedNumber(item.quantity),
+  rateWithGst: isDashPlaceholder(item.rateWithGst)
+    ? '-'
+    : parseSanitizedNumber(item.rateWithGst),
+  totalAmount: item.totalAmount,
+  remarks: sanitizeSupplierInput(item.remarks),
 });
 
 export default function FinancialDocumentNewPage() {
@@ -103,7 +190,7 @@ export default function FinancialDocumentNewPage() {
     modeOfProcurement: '',
     needsDirectorSignature: false,
   });
-  const [supplierItems, setSupplierItems] = useState<SupplierRow[]>([
+  const [supplierItems, setSupplierItems] = useState<SupplierFormRow[]>([
     emptySupplierRow(),
   ]);
   const [billPdf, setBillPdf] = useState<File | null>(null);
@@ -120,6 +207,11 @@ export default function FinancialDocumentNewPage() {
   const facultiesQuery = useQuery({
     queryKey: ['faculties'],
     queryFn: () => apiFetch<Faculty[]>('/public/faculties'),
+  });
+
+  const clubQuery = useQuery({
+    queryKey: ['student-club'],
+    queryFn: () => apiFetch<ClubData>('/student/club'),
   });
 
   const documentQuery = useQuery({
@@ -164,13 +256,20 @@ export default function FinancialDocumentNewPage() {
     };
   }, [documentQuery.data, editId, selectedProposal]);
 
+  const clubBalanceAmount =
+    (clubQuery.data?.allocatedBudget || 0) + (clubQuery.data?.sponsorBudget || 0);
+  const financialLimit = clubBalanceAmount + (proposalDetails?.estimatedCost || 0);
+  const grandTotal = supplierItems.reduce((sum, item) => sum + item.totalAmount, 0);
+
   const editMetadata = documentQuery.data?.metadata;
   const proposalMetadata = documentQuery.data?.proposal?.metadata;
 
   const linkedApprovers =
     editMetadata?.facultySignatures?.length
       ? editMetadata.facultySignatures
-      : proposalMetadata?.facultySignatures || [];
+      : proposalMetadata?.facultySignatures?.length
+        ? proposalMetadata.facultySignatures
+        : selectedProposal?.facultySignatures || [];
   const facultyNameMap = useMemo(
     () =>
       new Map((facultiesQuery.data || []).map((faculty) => [faculty.id, faculty.name])),
@@ -188,22 +287,26 @@ export default function FinancialDocumentNewPage() {
   if (documentQuery.data && !initializedEdit) {
     setInitializedEdit(true);
     setFormData({
-      tenderId: editMetadata?.tenderId || '',
-      tenderRefNo: editMetadata?.tenderRefNo || '',
-      modeOfProcurement: editMetadata?.modeOfProcurement || '',
+      tenderId: sanitizeTenderInput(editMetadata?.tenderId || ''),
+      tenderRefNo: sanitizeTenderInput(editMetadata?.tenderRefNo || ''),
+      modeOfProcurement: sanitizeTenderInput(
+        editMetadata?.modeOfProcurement || '',
+      ),
       needsDirectorSignature:
         editMetadata?.needsDirectorSignature ??
         proposalMetadata?.needsDirectorSignature ??
+        selectedProposal?.needsDirectorSignature ??
         false,
     });
     setSupplierItems(
       editMetadata?.supplierItems?.length
         ? editMetadata.supplierItems.map((item) => ({
-            supplierName: item.supplierName || '',
-            quantity: item.quantity || 1,
-            rateWithGst: item.rateWithGst || 0,
+            supplierName: sanitizeSupplierInput(item.supplierName || ''),
+            quantity: item.quantity === '-' ? '-' : String(item.quantity ?? 1),
+            rateWithGst:
+              item.rateWithGst === '-' ? '-' : String(item.rateWithGst ?? 0),
             totalAmount: item.totalAmount || 0,
-            remarks: item.remarks || '',
+            remarks: sanitizeSupplierInput(item.remarks || ''),
           }))
         : [emptySupplierRow()],
     );
@@ -213,15 +316,25 @@ export default function FinancialDocumentNewPage() {
     ? documentQuery.data?.proposalId || null
     : proposalId;
 
-  const buildPayload = () => ({
-    documentId: editId || undefined,
-    proposalId: currentProposalId,
-    tenderId: formData.tenderId,
-    tenderRefNo: formData.tenderRefNo,
-    modeOfProcurement: formData.modeOfProcurement,
-    supplierItems,
-    needsDirectorSignature: formData.needsDirectorSignature,
-  });
+  const buildPayload = () => {
+    const sanitizedFormData = sanitizeFormData({
+      tenderId: sanitizeTenderInput(formData.tenderId),
+      tenderRefNo: sanitizeTenderInput(formData.tenderRefNo),
+      modeOfProcurement: sanitizeTenderInput(formData.modeOfProcurement),
+      needsDirectorSignature: formData.needsDirectorSignature,
+    });
+    const sanitizedSupplierItems = supplierItems.map(toSupplierPayloadItem);
+
+    return {
+      documentId: editId || undefined,
+      proposalId: currentProposalId,
+      tenderId: String(sanitizedFormData.tenderId),
+      tenderRefNo: String(sanitizedFormData.tenderRefNo),
+      modeOfProcurement: String(sanitizedFormData.modeOfProcurement),
+      supplierItems: sanitizedSupplierItems,
+      needsDirectorSignature: formData.needsDirectorSignature,
+    };
+  };
 
   const validateForm = () => {
     const nextErrors: Record<string, string> = {};
@@ -232,6 +345,12 @@ export default function FinancialDocumentNewPage() {
     if (!formData.modeOfProcurement.trim()) nextErrors.modeOfProcurement = 'Mode of procurement is required.';
     if (!billPdf) {
       nextErrors.billPdf = 'Merged bills PDF is required.';
+    } else {
+      if (billPdf.type !== 'application/pdf') {
+        nextErrors.billPdf = 'Only one PDF file is allowed.';
+      } else if (billPdf.size > BILL_PDF_MAX_SIZE) {
+        nextErrors.billPdf = 'Bills PDF must be 10MB or smaller.';
+      }
     }
     if (linkedApprovers.length === 0) {
       nextErrors.linkedApprovers = 'The linked proposal does not contain faculty signatures.';
@@ -240,14 +359,28 @@ export default function FinancialDocumentNewPage() {
     supplierItems.forEach((item, index) => {
       if (!item.supplierName.trim()) {
         nextErrors[`supplier_${index}_name`] = `Supplier row ${index + 1}: name is required.`;
+      } else if (item.supplierName.length > SUPPLIER_TEXT_MAX_LENGTH) {
+        nextErrors[`supplier_${index}_name`] = `Supplier row ${index + 1}: name must be ${SUPPLIER_TEXT_MAX_LENGTH} characters or fewer.`;
       }
-      if (item.quantity <= 0) {
+      if (!isDashPlaceholder(item.quantity) && parseSanitizedNumber(item.quantity) <= 0) {
         nextErrors[`supplier_${index}_quantity`] = `Supplier row ${index + 1}: quantity must be greater than 0.`;
+      }
+      if (!isDashPlaceholder(item.rateWithGst) && parseSanitizedNumber(item.rateWithGst) < 0) {
+        nextErrors[`supplier_${index}_rate`] = `Supplier row ${index + 1}: quoted rate cannot be negative.`;
       }
       if (item.totalAmount <= 0) {
         nextErrors[`supplier_${index}_total`] = `Supplier row ${index + 1}: total amount must be greater than 0.`;
+      } else if (item.totalAmount > financialLimit) {
+        nextErrors[`supplier_${index}_total`] = `Supplier row ${index + 1}: total amount cannot exceed Rs ${financialLimit.toLocaleString('en-IN')}.`;
+      }
+      if (item.remarks.length > SUPPLIER_TEXT_MAX_LENGTH) {
+        nextErrors[`supplier_${index}_remarks`] = `Supplier row ${index + 1}: remarks must be ${SUPPLIER_TEXT_MAX_LENGTH} characters or fewer.`;
       }
     });
+
+    if (grandTotal > financialLimit) {
+      nextErrors.supplierGrandTotal = `Grand total cannot exceed Rs ${financialLimit.toLocaleString('en-IN')} (club balance + linked proposal estimated cost).`;
+    }
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -335,12 +468,26 @@ export default function FinancialDocumentNewPage() {
 
   const updateSupplierRow = (
     index: number,
-    field: keyof SupplierRow,
+    field: keyof SupplierFormRow,
     value: string | number,
   ) => {
     setSupplierItems((prev) =>
       prev.map((item, currentIndex) =>
-        currentIndex === index ? { ...item, [field]: value } : item,
+        currentIndex === index
+          ? {
+              ...item,
+              [field]:
+                field === 'supplierName' || field === 'remarks'
+                  ? sanitizeSupplierInput(String(value))
+                  : field === 'quantity'
+                    ? sanitizeNumericInput(String(value))
+                    : field === 'rateWithGst'
+                      ? sanitizeNumericInput(String(value), {
+                          allowDecimal: true,
+                        })
+                  : value,
+            }
+          : item,
       ),
     );
   };
@@ -362,7 +509,53 @@ export default function FinancialDocumentNewPage() {
     saveDraftMutation.mutate();
   };
 
-  if (proposalsQuery.isLoading || facultiesQuery.isLoading || documentQuery.isLoading) {
+  const handleBillPdfChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    const nextErrors = { ...errors };
+
+    if (!files || files.length === 0) {
+      setBillPdf(null);
+      delete nextErrors.billPdf;
+      setErrors(nextErrors);
+      return;
+    }
+
+    if (files.length > 1) {
+      setBillPdf(null);
+      nextErrors.billPdf = 'Upload only one PDF file.';
+      event.target.value = '';
+      setErrors(nextErrors);
+      return;
+    }
+
+    const file = files[0];
+    if (file.type !== 'application/pdf') {
+      setBillPdf(null);
+      nextErrors.billPdf = 'Only PDF files are allowed.';
+      event.target.value = '';
+      setErrors(nextErrors);
+      return;
+    }
+
+    if (file.size > BILL_PDF_MAX_SIZE) {
+      setBillPdf(null);
+      nextErrors.billPdf = 'Bills PDF must be 10MB or smaller.';
+      event.target.value = '';
+      setErrors(nextErrors);
+      return;
+    }
+
+    setBillPdf(file);
+    delete nextErrors.billPdf;
+    setErrors(nextErrors);
+  };
+
+  if (
+    proposalsQuery.isLoading ||
+    facultiesQuery.isLoading ||
+    clubQuery.isLoading ||
+    documentQuery.isLoading
+  ) {
     return (
       <div className="flex min-h-screen items-center justify-center text-black">
         Loading financial document form...
@@ -443,10 +636,13 @@ export default function FinancialDocumentNewPage() {
           <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
             <h2 className="text-xl font-semibold">Tender Details</h2>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <input value={formData.tenderId} onChange={(event) => setFormData((prev) => ({ ...prev, tenderId: event.target.value }))} placeholder="Tender ID" className={`rounded-lg border px-3 py-2 ${errors.tenderId ? 'border-red-500' : 'border-gray-300'}`} />
-              <input value={formData.tenderRefNo} onChange={(event) => setFormData((prev) => ({ ...prev, tenderRefNo: event.target.value }))} placeholder="Tender Ref No" className={`rounded-lg border px-3 py-2 ${errors.tenderRefNo ? 'border-red-500' : 'border-gray-300'}`} />
+              <input value={formData.tenderId} maxLength={TENDER_DETAILS_MAX_LENGTH} onChange={(event) => setFormData((prev) => ({ ...prev, tenderId: sanitizeTenderInput(event.target.value) }))} placeholder="Tender ID" className={`rounded-lg border px-3 py-2 ${errors.tenderId ? 'border-red-500' : 'border-gray-300'}`} />
+              <input value={formData.tenderRefNo} maxLength={TENDER_DETAILS_MAX_LENGTH} onChange={(event) => setFormData((prev) => ({ ...prev, tenderRefNo: sanitizeTenderInput(event.target.value) }))} placeholder="Tender Ref No" className={`rounded-lg border px-3 py-2 ${errors.tenderRefNo ? 'border-red-500' : 'border-gray-300'}`} />
             </div>
-            <input value={formData.modeOfProcurement} onChange={(event) => setFormData((prev) => ({ ...prev, modeOfProcurement: event.target.value }))} placeholder="Mode of Procurement" className={`mt-4 w-full rounded-lg border px-3 py-2 ${errors.modeOfProcurement ? 'border-red-500' : 'border-gray-300'}`} />
+            <input value={formData.modeOfProcurement} maxLength={TENDER_DETAILS_MAX_LENGTH} onChange={(event) => setFormData((prev) => ({ ...prev, modeOfProcurement: sanitizeTenderInput(event.target.value) }))} placeholder="Mode of Procurement" className={`mt-4 w-full rounded-lg border px-3 py-2 ${errors.modeOfProcurement ? 'border-red-500' : 'border-gray-300'}`} />
+            <p className="mt-2 text-xs text-gray-500">
+              Max {TENDER_DETAILS_MAX_LENGTH} characters per field.
+            </p>
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -514,36 +710,65 @@ export default function FinancialDocumentNewPage() {
                   <div className="grid gap-4 md:grid-cols-2">
                     <label className="space-y-2 text-sm text-gray-700">
                       <span className="font-medium">Supplier Name</span>
-                      <input value={item.supplierName} onChange={(event) => updateSupplierRow(index, 'supplierName', event.target.value)} placeholder="Enter supplier name" className={`w-full rounded-lg border px-3 py-2 ${errors[`supplier_${index}_name`] ? 'border-red-500' : 'border-gray-300'}`} />
+                      <input value={item.supplierName} maxLength={SUPPLIER_TEXT_MAX_LENGTH} onChange={(event) => updateSupplierRow(index, 'supplierName', event.target.value)} placeholder="Enter supplier name" className={`w-full rounded-lg border px-3 py-2 ${errors[`supplier_${index}_name`] ? 'border-red-500' : 'border-gray-300'}`} />
+                      {errors[`supplier_${index}_name`] && <p className="text-sm text-red-600">{errors[`supplier_${index}_name`]}</p>}
                     </label>
                     <label className="space-y-2 text-sm text-gray-700">
                       <span className="font-medium">Remarks</span>
-                      <input value={item.remarks} onChange={(event) => updateSupplierRow(index, 'remarks', event.target.value)} placeholder="Optional remarks" className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+                      <input value={item.remarks} maxLength={SUPPLIER_TEXT_MAX_LENGTH} onChange={(event) => updateSupplierRow(index, 'remarks', event.target.value)} placeholder="Optional remarks" className={`w-full rounded-lg border px-3 py-2 ${errors[`supplier_${index}_remarks`] ? 'border-red-500' : 'border-gray-300'}`} />
+                      {errors[`supplier_${index}_remarks`] && <p className="text-sm text-red-600">{errors[`supplier_${index}_remarks`]}</p>}
                     </label>
+
                     <label className="space-y-2 text-sm text-gray-700">
                       <span className="font-medium">Quantity</span>
-                      <input type="number" min="1" value={item.quantity} onChange={(event) => updateSupplierRow(index, 'quantity', Number(event.target.value) || 0)} className={`w-full rounded-lg border px-3 py-2 ${errors[`supplier_${index}_quantity`] ? 'border-red-500' : 'border-gray-300'}`} />
+                      <input type="text" inputMode="numeric" value={item.quantity} onChange={(event) => updateSupplierRow(index, 'quantity', event.target.value)} placeholder="Example: 1-000" className={`w-full rounded-lg border px-3 py-2 ${errors[`supplier_${index}_quantity`] ? 'border-red-500' : 'border-gray-300'}`} />
+                      <p className="text-xs text-gray-500">
+                        Digits and dashes allowed, or enter `-` alone.
+                      </p>
+                      {errors[`supplier_${index}_quantity`] && <p className="text-sm text-red-600">{errors[`supplier_${index}_quantity`]}</p>}
                     </label>
                     <label className="space-y-2 text-sm text-gray-700">
                       <span className="font-medium">Rate with GST</span>
-                      <input type="number" min="0" value={item.rateWithGst} onChange={(event) => updateSupplierRow(index, 'rateWithGst', Number(event.target.value) || 0)} className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+                      <input type="text" inputMode="decimal" value={item.rateWithGst} onChange={(event) => updateSupplierRow(index, 'rateWithGst', event.target.value)} placeholder="Example: 12-500.50" className={`w-full rounded-lg border px-3 py-2 ${errors[`supplier_${index}_rate`] ? 'border-red-500' : 'border-gray-300'}`} />
+                      <p className="text-xs text-gray-500">
+                        Digits, one decimal point, and dashes allowed, or enter `-` alone.
+                      </p>
+                      {errors[`supplier_${index}_rate`] && <p className="text-sm text-red-600">{errors[`supplier_${index}_rate`]}</p>}
                     </label>
                     <label className="space-y-2 text-sm text-gray-700 md:col-span-2">
                       <span className="font-medium">Total Amount</span>
-                      <input type="number" min="0" value={item.totalAmount} onChange={(event) => updateSupplierRow(index, 'totalAmount', Number(event.target.value) || 0)} className={`w-full rounded-lg border px-3 py-2 ${errors[`supplier_${index}_total`] ? 'border-red-500' : 'border-gray-300'}`} />
+                      <input type="number" min="0" value={item.totalAmount} onChange={(event) => updateSupplierRow(index, 'totalAmount', Number(event.target.value) || 0)} className={`w-full rounded-lg border px-3 py-2 ${errors[`supplier_${index}_total`] || item.totalAmount > financialLimit ? 'border-red-500' : 'border-gray-300'}`} />
+                      {item.totalAmount > financialLimit && (
+                        <p className="text-sm text-red-600">
+                          Exceeds max allowed by Rs {(item.totalAmount - financialLimit).toLocaleString('en-IN')}.
+                        </p>
+                      )}
+                      {item.totalAmount > 0 && item.totalAmount <= financialLimit && (
+                        <p className="text-xs text-gray-500">
+                          Remaining before limit: Rs {(financialLimit - item.totalAmount).toLocaleString('en-IN')}
+                        </p>
+                      )}
+                      {errors[`supplier_${index}_total`] && <p className="text-sm text-red-600">{errors[`supplier_${index}_total`]}</p>}
                     </label>
                   </div>
                 </div>
               ))}
             </div>
             <div className="mt-4 rounded-lg bg-gray-100 p-3 text-sm font-medium">
-              Grand Total: Rs {supplierItems.reduce((sum, item) => sum + item.totalAmount, 0).toLocaleString('en-IN')}
+              <p>Grand Total: Rs {grandTotal.toLocaleString('en-IN')}</p>
+              <p className="mt-1 text-xs text-gray-600">
+                Max allowed: Rs {financialLimit.toLocaleString('en-IN')} (club balance + linked proposal estimated cost)
+              </p>
             </div>
+            {errors.supplierGrandTotal && <p className="mt-2 text-sm text-red-600">{errors.supplierGrandTotal}</p>}
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
             <h2 className="text-xl font-semibold">Bill Annexure</h2>
-            <input type="file" accept="application/pdf" onChange={(event) => setBillPdf(event.target.files?.[0] || null)} className="mt-4 block w-full rounded-lg border border-gray-300 px-3 py-2" />
+            <input type="file" accept="application/pdf,.pdf" onChange={handleBillPdfChange} className="mt-4 block w-full rounded-lg border border-gray-300 px-3 py-2" />
+            <p className="mt-2 text-xs text-gray-500">
+              Upload exactly one PDF file, maximum 10MB.
+            </p>
             {billPdf && <p className="mt-2 text-sm text-gray-600">Selected: {billPdf.name}</p>}
             {errors.billPdf && <p className="mt-2 text-sm text-red-600">{errors.billPdf}</p>}
           </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
@@ -78,12 +78,14 @@ export default function OfficeDocumentReview({
   const documentId = params.id as string;
 
   const { user } = useAuth({ required: true, allowedRoles: [allowedRole] });
-  const [pdfUrl, setPdfUrl] = useState<string>('');
   const [feedback, setFeedback] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isPdfFrameLoading, setIsPdfFrameLoading] = useState(false);
+  const [awaitingLatestPdf, setAwaitingLatestPdf] = useState(false);
+  const [trackedPdfUrl, setTrackedPdfUrl] = useState('');
 
   // Color mapping
   const colorMap = {
@@ -140,12 +142,15 @@ export default function OfficeDocumentReview({
 
   // Approve mutation
   const approveMutation = useMutation({
+    onMutate: () => {
+      setAwaitingLatestPdf(true);
+    },
     mutationFn: (payload: { feedback?: string }) =>
       apiFetch(`/office/documents/${documentId}/approve`, {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setErrorMessage(null);
       setSuccessMessage('Document approved successfully!');
       setFeedback('');
@@ -154,11 +159,16 @@ export default function OfficeDocumentReview({
       queryClient.setQueryData(['office-document', documentId], (old: Document | undefined) =>
         old ? { ...old, myStep: old.myStep ? { ...old.myStep, status: 'APPROVED', canAct: false } : null } : old,
       );
-      queryClient.invalidateQueries({ queryKey: ['office-document', documentId] });
-      queryClient.invalidateQueries({ queryKey: ['office', 'pending'] });
-      queryClient.invalidateQueries({ queryKey: ['office', 'stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['office-document', documentId] });
+      await queryClient.invalidateQueries({ queryKey: ['office', 'pending'] });
+      await queryClient.invalidateQueries({ queryKey: ['office', 'stats'] });
+      const latestDocument = await documentQuery.refetch();
+      if (!latestDocument.data?.pdfUrl) {
+        setAwaitingLatestPdf(false);
+      }
     },
     onError: (error: Error) => {
+      setAwaitingLatestPdf(false);
       const msg = error instanceof ApiError ? error.message : 'Failed to approve document.';
       if (msg.toLowerCase().includes('signature')) {
         setShowSignatureModal(true);
@@ -170,12 +180,15 @@ export default function OfficeDocumentReview({
 
   // Reject mutation
   const rejectMutation = useMutation({
+    onMutate: () => {
+      setAwaitingLatestPdf(true);
+    },
     mutationFn: (payload: { feedback: string }) =>
       apiFetch(`/office/documents/${documentId}/reject`, {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setErrorMessage(null);
       setSuccessMessage('Document rejected.');
       setFeedback('');
@@ -185,57 +198,27 @@ export default function OfficeDocumentReview({
       queryClient.setQueryData(['office-document', documentId], (old: Document | undefined) =>
         old ? { ...old, myStep: old.myStep ? { ...old.myStep, status: 'REJECTED', canAct: false } : null } : old,
       );
-      queryClient.invalidateQueries({ queryKey: ['office-document', documentId] });
-      queryClient.invalidateQueries({ queryKey: ['office', 'pending'] });
-      queryClient.invalidateQueries({ queryKey: ['office', 'stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['office-document', documentId] });
+      await queryClient.invalidateQueries({ queryKey: ['office', 'pending'] });
+      await queryClient.invalidateQueries({ queryKey: ['office', 'stats'] });
+      const latestDocument = await documentQuery.refetch();
+      if (!latestDocument.data?.pdfUrl) {
+        setAwaitingLatestPdf(false);
+      }
     },
     onError: (error: Error) => {
+      setAwaitingLatestPdf(false);
       const msg = error instanceof ApiError ? error.message : 'Failed to reject document.';
       setErrorMessage(msg);
     },
   });
 
-  // Fetch PDF blob
-  useEffect(() => {
-    if (!documentId || !documentQuery.data?.pdfUrl) return;
+  const activePdfUrl = documentQuery.data?.pdfUrl ?? '';
 
-    let isCancelled = false;
-
-    const fetchPdf = async () => {
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/office/documents/${documentId}/pdf`,
-          { credentials: 'include' },
-        );
-
-        if (!response.ok) {
-          if (response.status === 404 || response.status === 403) return;
-          throw new Error('Failed to fetch PDF');
-        }
-
-        const blob = await response.blob();
-        if (!isCancelled) {
-          const objectUrl = URL.createObjectURL(blob);
-          setPdfUrl((prevUrl) => {
-            if (prevUrl && prevUrl.startsWith('blob:')) URL.revokeObjectURL(prevUrl);
-            return objectUrl;
-          });
-        }
-      } catch (error) {
-        console.error('Error loading PDF:', error);
-      }
-    };
-
-    fetchPdf();
-
-    return () => {
-      isCancelled = true;
-      setPdfUrl((prevUrl) => {
-        if (prevUrl && prevUrl.startsWith('blob:')) URL.revokeObjectURL(prevUrl);
-        return '';
-      });
-    };
-  }, [documentId, documentQuery.data?.pdfUrl]);
+  if (activePdfUrl !== trackedPdfUrl) {
+    setTrackedPdfUrl(activePdfUrl);
+    setIsPdfFrameLoading(Boolean(activePdfUrl));
+  }
 
   const handleApprove = () => {
     if (!profile?.signatureUrl) {
@@ -307,7 +290,9 @@ export default function OfficeDocumentReview({
   return (
     <div className="max-w-6xl mx-auto p-6 text-black">
       {/* Processing Overlay — blocks all interaction */}
-      {isProcessing && (
+      {(isProcessing ||
+        (awaitingLatestPdf &&
+          (documentQuery.isFetching || isPdfFrameLoading))) && (
         <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center">
             <div className="relative mx-auto w-16 h-16 mb-5">
@@ -315,12 +300,18 @@ export default function OfficeDocumentReview({
               <div className="absolute inset-0 rounded-full border-4 border-black border-t-transparent animate-spin"></div>
             </div>
             <h3 className="text-lg font-semibold text-black mb-2">
-              {approveMutation.isPending ? 'Approving Document...' : 'Rejecting Document...'}
+              {approveMutation.isPending
+                ? 'Approving Document...'
+                : rejectMutation.isPending
+                  ? 'Rejecting Document...'
+                  : 'Loading Latest PDF...'}
             </h3>
             <p className="text-sm text-neutral-500">
               {approveMutation.isPending
                 ? 'Embedding signature and generating updated PDF. This may take a moment.'
-                : 'Processing rejection. Please wait...'}
+                : rejectMutation.isPending
+                  ? 'Processing rejection. Please wait...'
+                  : 'Please wait while the latest PDF finishes loading.'}
             </p>
             
           </div>
@@ -588,11 +579,15 @@ export default function OfficeDocumentReview({
                         </span>
                       </div>
                       <p className="text-xs text-gray-500 mt-1">{step.assignedRole.replace(/_/g, ' ')}</p>
-                      {step.feedback && (
+                      {step.status === 'SKIPPED_ON_LEAVE' ? (
+                        <p className="mt-1 text-sm font-semibold text-red-600">
+                          Faculty on Leave
+                        </p>
+                      ) : step.feedback ? (
                         <p className="mt-1 text-sm text-yellow-600 italic">
                           &ldquo;{step.feedback}&rdquo;
                         </p>
-                      )}
+                      ) : null}
                       {step.actedAt && (
                         <p className="text-xs text-gray-400 mt-1">
                           {new Date(step.actedAt).toLocaleString()}
@@ -610,12 +605,17 @@ export default function OfficeDocumentReview({
         <div className="lg:col-span-2">
           <div className="bg-white p-4 rounded-lg shadow">
             <h2 className="text-xl font-semibold mb-4">Document PDF</h2>
-            {pdfUrl ? (
+            {document.pdfUrl ? (
               <div className="border rounded" style={{ height: '800px' }}>
                 <iframe
-                  src={pdfUrl}
+                  key={document.pdfUrl}
+                  src={document.pdfUrl}
                   className="w-full h-full"
                   title="Document PDF"
+                  onLoad={() => {
+                    setIsPdfFrameLoading(false);
+                    setAwaitingLatestPdf(false);
+                  }}
                 />
               </div>
             ) : (

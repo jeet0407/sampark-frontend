@@ -51,6 +51,8 @@ const ACTION_COLORS: Record<string, string> = {
   FACULTY_ACTIVATED: 'bg-green-100 text-green-700 border-green-300',
   FACULTY_DEACTIVATED: 'bg-red-100 text-red-700 border-red-300',
   FACULTY_UPDATED: 'bg-orange-100 text-orange-700 border-orange-300',
+  FACULTY_LEAVE_SET: 'bg-rose-100 text-rose-700 border-rose-300',
+  FACULTY_LEAVE_CLEARED: 'bg-emerald-100 text-emerald-700 border-emerald-300',
   // Auth / Security
   PASSWORD_RESET_REQUESTED: 'bg-amber-100 text-amber-700 border-amber-300',
   PASSWORD_RESET_COMPLETED: 'bg-teal-100 text-teal-700 border-teal-300',
@@ -77,6 +79,8 @@ const ACTION_ICONS: Record<string, string> = {
   FACULTY_ACTIVATED: '✅',
   FACULTY_DEACTIVATED: '❌',
   FACULTY_UPDATED: '📝',
+  FACULTY_LEAVE_SET: '🗓️',
+  FACULTY_LEAVE_CLEARED: '📅',
   // Auth / Security
   PASSWORD_RESET_REQUESTED: '🔑',
   PASSWORD_RESET_COMPLETED: '🔒',
@@ -150,67 +154,131 @@ export default function AuditsPage() {
     }).format(date);
   }, []);
 
-  const formatMeta = useCallback((meta: Record<string, unknown> | null) => {
-    if (!meta) return null;
+  const formatMeta = useCallback(
+    (meta: Record<string, unknown> | null) => {
+      if (!meta) return null;
 
-    // Special handling for budget updates
-    if (meta.updateType === 'BUDGET_ALLOCATION' && Array.isArray(meta.changes)) {
-      const changes = meta.changes as AuditChange[];
-      const entityName = String(meta.entityName || 'Club');
-      const isNewYear = Boolean(meta.isNewAcademicYear);
-
-      return (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-gray-800">
-              🏢 {entityName}
-            </span>
-            {isNewYear && (
-              <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs font-semibold rounded border border-purple-300">
-                🎓 New Academic Year
-              </span>
+      if (
+        typeof meta.facultyName === 'string' &&
+        typeof meta.leaveStatus === 'string'
+      ) {
+        return (
+          <div className="space-y-2">
+            <div className="text-sm text-gray-900">
+              <span className="font-semibold">Faculty:</span> {meta.facultyName}
+            </div>
+            <div className="text-sm text-gray-900">
+              <span className="font-semibold">Status:</span>{' '}
+              {meta.leaveStatus === 'ON_LEAVE' ? 'On Leave' : 'Available'}
+            </div>
+            {typeof meta.skippedSteps === 'number' && (
+              <div className="text-sm text-rose-700 font-medium">
+                Auto-skipped documents: {meta.skippedSteps}
+              </div>
             )}
           </div>
+        );
+      }
 
-          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
-            {changes.map((change, index) => (
-              <div
-                key={index}
-                className="flex items-center justify-between text-sm py-1"
-              >
-                <span className="text-gray-700 font-medium">{change.label}:</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-gray-500 line-through">
-                    Rs {change.old.toLocaleString('en-IN')}
-                  </span>
-                  <span className="text-gray-400">→</span>
-                  <span className="font-bold text-gray-900">
-                    Rs {change.new.toLocaleString('en-IN')}
-                  </span>
-                </div>
+      if (
+        typeof meta.reason === 'string' &&
+        typeof meta.documentTitle === 'string' &&
+        typeof meta.stepOrder === 'number'
+      ) {
+        return (
+          <div className="space-y-2">
+            <div className="text-sm text-gray-900">
+              <span className="font-semibold">Reason:</span> {meta.reason}
+            </div>
+            <div className="text-sm text-gray-900">
+              <span className="font-semibold">Document:</span>{' '}
+              {meta.documentTitle}
+            </div>
+            <div className="text-sm text-gray-900">
+              <span className="font-semibold">Step:</span> {meta.stepOrder}
+            </div>
+            {typeof meta.nextStep === 'number' && (
+              <div className="text-sm text-gray-900">
+                <span className="font-semibold">Moved to step:</span>{' '}
+                {meta.nextStep}
               </div>
-            ))}
+            )}
+            {typeof meta.wasFinalStep === 'boolean' && (
+              <div className="text-sm text-gray-900">
+                <span className="font-semibold">Final step:</span>{' '}
+                {meta.wasFinalStep ? 'Yes' : 'No'}
+              </div>
+            )}
           </div>
+        );
+      }
 
-          {isNewYear && (
-            <p className="text-xs text-purple-600 italic bg-purple-50 px-2 py-1 rounded">
-              💡 Total spent reset for new academic year. Sponsor budget unchanged.
-            </p>
-          )}
+      // Special handling for budget updates
+      if (
+        meta.updateType === 'BUDGET_ALLOCATION' &&
+        Array.isArray(meta.changes)
+      ) {
+        const changes = meta.changes as AuditChange[];
+        const entityName = String(meta.entityName || 'Club');
+        const isNewYear = Boolean(meta.isNewAcademicYear);
+
+        return (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold text-gray-800">
+                🏢 {entityName}
+              </span>
+              {isNewYear && (
+                <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs font-semibold rounded border border-purple-300">
+                  🎓 New Academic Year
+                </span>
+              )}
+            </div>
+
+            <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
+              {changes.map((change, index) => (
+                <div
+                  key={index}
+                  className="flex items-center justify-between text-sm py-1"
+                >
+                  <span className="text-gray-700 font-medium">
+                    {change.label}:
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-gray-500 line-through">
+                      Rs {change.old.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-gray-400">→</span>
+                    <span className="font-bold text-gray-900">
+                      Rs {change.new.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {isNewYear && (
+              <p className="text-xs text-purple-600 italic bg-purple-50 px-2 py-1 rounded">
+                💡 Total spent reset for new academic year. Sponsor budget
+                unchanged.
+              </p>
+            )}
+          </div>
+        );
+      }
+
+      // Default: show all fields as before
+      return Object.entries(meta).map(([key, value]) => (
+        <div key={key} className="flex gap-2 text-xs">
+          <span className="font-medium text-gray-600">{key}:</span>
+          <span className="text-gray-800">
+            {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+          </span>
         </div>
-      );
-    }
-
-    // Default: show all fields as before
-    return Object.entries(meta).map(([key, value]) => (
-      <div key={key} className="flex gap-2 text-xs">
-        <span className="font-medium text-gray-600">{key}:</span>
-        <span className="text-gray-800">
-          {typeof value === 'object' ? JSON.stringify(value) : String(value)}
-        </span>
-      </div>
-    ));
-  }, []);
+      ));
+    },
+    [],
+  );
 
   // ============ DERIVED STATE ============
 

@@ -27,7 +27,7 @@ type DashboardStats = {
 type Document = {
   id: string;
   title: string;
-  status: 'DRAFT' | 'IN_PROGRESS' | 'APPROVED' | 'REJECTED';
+  status: 'DRAFT' | 'IN_PROGRESS' | 'APPROVED' | 'REJECTED' | 'CLOSED';
   currentStep: number;
   pdfUrl: string;
   createdAt: string;
@@ -82,6 +82,8 @@ export default function StudentDashboard() {
       // Invalidate queries to refresh the document list and stats
       queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
       queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
+      void queryClient.refetchQueries({ queryKey: ['student', 'documents'] });
+      void queryClient.refetchQueries({ queryKey: ['student', 'stats'] });
       
       // Clear URL param after a short delay
       const clearParamTimer = setTimeout(() => {
@@ -100,6 +102,9 @@ export default function StudentDashboard() {
     queryClient.invalidateQueries({ queryKey: ['student', 'profile'] });
     queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
     queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
+    void queryClient.refetchQueries({ queryKey: ['student', 'profile'] });
+    void queryClient.refetchQueries({ queryKey: ['student', 'stats'] });
+    void queryClient.refetchQueries({ queryKey: ['student', 'documents'] });
   }, [user, queryClient]);
 
   // Fetch profile to get name and club info
@@ -112,11 +117,13 @@ export default function StudentDashboard() {
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['student', 'stats'],
     queryFn: () => apiFetch<DashboardStats>('/student/dashboard/stats'),
+    enabled: !!user,
   });
 
   const { data: documents, isLoading: docsLoading } = useQuery({
     queryKey: ['student', 'documents'],
     queryFn: () => apiFetch<Document[]>('/student/documents'),
+    enabled: !!user,
   });
 
   const inProgressDocuments =
@@ -371,7 +378,7 @@ export default function StudentDashboard() {
                 href="/dashboard/student/documents/new"
                 className="inline-block mt-4 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
               >
-                Create your first document
+                Create new document
               </Link>
             </div>
           )}
@@ -427,6 +434,7 @@ function StatusBadge({ status }: { status: string }) {
     IN_PROGRESS: 'bg-yellow-100 text-yellow-700',
     APPROVED: 'bg-green-100 text-green-700',
     REJECTED: 'bg-red-100 text-red-700',
+    CLOSED: 'bg-gray-200 text-gray-700',
   };
 
   const style = statusStyles[status as keyof typeof statusStyles] || statusStyles.DRAFT;

@@ -1,8 +1,8 @@
 'use client';
 
 import { useAuth } from '@/hooks/useAuth';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch } from '@/lib/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiFetch, ApiError } from '@/lib/api';
 import ConfirmModal from '@/app/components/ConfirmModal';
 import { consumeDashboardRefreshFlag } from '@/lib/dashboardRefresh';
 import Link from 'next/link';
@@ -45,6 +45,10 @@ type Profile = {
   createdAt: string;
 };
 
+type LeaveStatus = {
+  isOnLeave: boolean;
+};
+
 export default function FacultyDashboard() {
   const { user, logout, isLoading } = useAuth({
     required: true,
@@ -53,6 +57,7 @@ export default function FacultyDashboard() {
   const queryClient = useQueryClient();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
 
   // Fetch profile to get name
   const { data: profile } = useQuery({
@@ -73,6 +78,31 @@ export default function FacultyDashboard() {
     enabled: !!user,
   });
 
+  const { data: leaveStatus, isLoading: leaveLoading } = useQuery({
+    queryKey: ['faculty', 'leave'],
+    queryFn: () => apiFetch<LeaveStatus>('/faculty/leave'),
+    enabled: !!user,
+  });
+
+  const setLeaveMutation = useMutation({
+    mutationFn: (isOnLeave: boolean) =>
+      apiFetch('/faculty/leave', {
+        method: 'PATCH',
+        body: JSON.stringify({ isOnLeave }),
+      }),
+    onSuccess: () => {
+      setLeaveError(null);
+      queryClient.invalidateQueries({ queryKey: ['faculty', 'leave'] });
+      queryClient.invalidateQueries({ queryKey: ['faculty', 'pending'] });
+      queryClient.invalidateQueries({ queryKey: ['faculty', 'stats'] });
+    },
+    onError: (error: Error) => {
+      setLeaveError(
+        error instanceof ApiError ? error.message : 'Failed to update leave.',
+      );
+    },
+  });
+
   useEffect(() => {
     if (!user || !consumeDashboardRefreshFlag('/dashboard/faculty')) {
       return;
@@ -81,6 +111,7 @@ export default function FacultyDashboard() {
     queryClient.invalidateQueries({ queryKey: ['faculty', 'profile'] });
     queryClient.invalidateQueries({ queryKey: ['faculty', 'stats'] });
     queryClient.invalidateQueries({ queryKey: ['faculty', 'pending'] });
+    queryClient.invalidateQueries({ queryKey: ['faculty', 'leave'] });
   }, [user, queryClient]);
 
   const handleLogout = async () => {
@@ -115,7 +146,14 @@ export default function FacultyDashboard() {
           <div className="flex justify-between items-center py-4">
             <div>
               <p className="text-xs tracking-widest uppercase text-neutral-400">Faculty Dashboard</p>
-              <h1 className="text-xl font-bold">Welcome, {displayName}</h1>
+              <div className="flex items-center gap-3">
+                <h1 className="text-xl font-bold">Welcome, {displayName}</h1>
+                {leaveStatus?.isOnLeave && (
+                  <span className="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">
+                    On Leave
+                  </span>
+                )}
+              </div>
             </div>
             <div className="flex items-center gap-3">
               <Link
@@ -136,6 +174,49 @@ export default function FacultyDashboard() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className={`mb-6 rounded-xl border p-5 ${
+          leaveStatus?.isOnLeave
+            ? 'border-red-200 bg-red-50'
+            : 'border-neutral-200 bg-white'
+        }`}>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-black">Faculty Leave</h2>
+              <p className={`mt-1 text-sm ${
+                leaveStatus?.isOnLeave ? 'text-red-700' : 'text-neutral-500'
+              }`}>
+                {leaveStatus?.isOnLeave
+                  ? 'You are currently marked on leave. Documents that reach you now will be auto-skipped and stamped ON LEAVE in the PDF.'
+                  : 'Use the toggle below when you go on leave and again when you become available. You must finish your current pending documents before going on leave.'}
+              </p>
+              {leaveError && (
+                <p className="mt-2 text-sm font-medium text-red-600">
+                  {leaveError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <button
+                onClick={() =>
+                  setLeaveMutation.mutate(!leaveStatus?.isOnLeave)
+                }
+                disabled={
+                  leaveLoading ||
+                  setLeaveMutation.isPending
+                }
+                className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+              >
+                {setLeaveMutation.isPending
+                  ? 'Saving...'
+                  : leaveStatus?.isOnLeave
+                    ? 'Mark Available'
+                    : 'Set On Leave'}
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* Signature Upload Warning */}
         {profile && !profile.signatureUrl && (
           <div className="bg-neutral-100 border border-neutral-300 p-4 mb-6 rounded-xl">
