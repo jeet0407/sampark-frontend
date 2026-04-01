@@ -215,12 +215,14 @@ export default function AuditsPage() {
 
       // Special handling for budget updates
       if (
-        meta.updateType === 'BUDGET_ALLOCATION' &&
+        (meta.updateType === 'BUDGET_ALLOCATION' ||
+          meta.updateType === 'BUDGET_EDIT') &&
         Array.isArray(meta.changes)
       ) {
         const changes = meta.changes as AuditChange[];
         const entityName = String(meta.entityName || 'Club');
         const isNewYear = Boolean(meta.isNewAcademicYear);
+        const isClerkEdit = meta.updateType === 'BUDGET_EDIT';
 
         return (
           <div className="space-y-2">
@@ -228,6 +230,11 @@ export default function AuditsPage() {
               <span className="text-sm font-semibold text-gray-800">
                 🏢 {entityName}
               </span>
+              {isClerkEdit && (
+                <span className="px-2 py-0.5 bg-orange-100 text-orange-700 text-xs font-semibold rounded border border-orange-300">
+                  Office Clerk Edit
+                </span>
+              )}
               {isNewYear && (
                 <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs font-semibold rounded border border-purple-300">
                   🎓 New Academic Year
@@ -256,6 +263,12 @@ export default function AuditsPage() {
                 </div>
               ))}
             </div>
+
+            {typeof meta.remark === 'string' && meta.remark.length > 0 && (
+              <p className="text-xs text-orange-700 bg-orange-50 px-2 py-1 rounded">
+                📝 Remark: {meta.remark}
+              </p>
+            )}
 
             {isNewYear && (
               <p className="text-xs text-purple-600 italic bg-purple-50 px-2 py-1 rounded">

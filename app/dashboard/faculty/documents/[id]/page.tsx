@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { markDashboardForRefresh } from '@/lib/dashboardRefresh';
+import { formatDateTimeIST } from '@/lib/date';
 
 interface Document {
   id: string;
@@ -23,6 +24,15 @@ interface Document {
     id: string;
     name: string;
   };
+  activeQueries?: Array<{
+    id: string;
+    message: string;
+    stepOrder: number;
+    stepName: string;
+    raisedByName: string;
+    raisedByRole: string;
+    createdAt: string;
+  }>;
   steps: Array<{
     id: string;
     stepOrder: number;
@@ -63,11 +73,15 @@ export default function FacultyDocumentReviewPage() {
   const { user } = useAuth({ required: true, allowedRoles: ['FACULTY', 'SUPER_ADMIN'] });
   const [feedback, setFeedback] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
+  const [showQueryModal, setShowQueryModal] = useState(false);
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isPdfFrameLoading, setIsPdfFrameLoading] = useState(false);
   const [trackedPdfUrl, setTrackedPdfUrl] = useState('');
+  const [queryMessage, setQueryMessage] = useState('');
+  const feedbackCharCount = feedback.replace(/\s/g, '').length;
+  const queryCharCount = queryMessage.replace(/\s/g, '').length;
 
   // Fetch profile to check signature
   const { data: profile } = useQuery<Profile>({
@@ -143,6 +157,29 @@ export default function FacultyDocumentReviewPage() {
     },
   });
 
+  const queryMutation = useMutation({
+    mutationFn: (payload: { message: string }) =>
+      apiFetch(`/faculty/documents/${documentId}/query`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: async () => {
+      setErrorMessage(null);
+      setSuccessMessage('Query raised and sent to the student head.');
+      setQueryMessage('');
+      setShowQueryModal(false);
+      markDashboardForRefresh('/dashboard/faculty');
+      await queryClient.invalidateQueries({ queryKey: ['faculty-document', documentId] });
+      await queryClient.invalidateQueries({ queryKey: ['faculty', 'pending'] });
+      await queryClient.invalidateQueries({ queryKey: ['faculty', 'stats'] });
+      await documentQuery.refetch();
+    },
+    onError: (error: Error) => {
+      const msg = error instanceof ApiError ? error.message : 'Failed to raise query.';
+      setErrorMessage(msg);
+    },
+  });
+
   const activePdfUrl = documentQuery.data?.pdfUrl ?? '';
 
   if (activePdfUrl !== trackedPdfUrl) {
@@ -166,7 +203,7 @@ export default function FacultyDocumentReviewPage() {
   };
 
   const handleReject = () => {
-    if (feedback.trim().length < 10) {
+    if (feedbackCharCount < 10) {
       setErrorMessage('Rejection feedback must be at least 10 characters.');
       return;
     }
@@ -174,6 +211,17 @@ export default function FacultyDocumentReviewPage() {
     setErrorMessage(null);
     setSuccessMessage(null);
     rejectMutation.mutate({ feedback });
+  };
+
+  const handleRaiseQuery = () => {
+    if (queryCharCount < 10) {
+      setErrorMessage('Query message must be at least 10 characters.');
+      return;
+    }
+
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    queryMutation.mutate({ message: queryMessage });
   };
 
   const getStatusColor = (status: string) => {
@@ -216,7 +264,10 @@ export default function FacultyDocumentReviewPage() {
 
   const document = documentQuery.data;
   const canAct = document.myStep?.canAct ?? false;
-  const isProcessing = approveMutation.isPending || rejectMutation.isPending;
+  const latestActiveQuery = document.activeQueries?.[document.activeQueries.length - 1] ?? null;
+  const hasActiveQuery = !!latestActiveQuery;
+  const isProcessing =
+    approveMutation.isPending || rejectMutation.isPending || queryMutation.isPending;
 
   return (
     <div className="max-w-6xl mx-auto p-6 text-black">
@@ -233,6 +284,8 @@ export default function FacultyDocumentReviewPage() {
                 ? 'Approving Document...'
                 : rejectMutation.isPending
                   ? 'Rejecting Document...'
+                  : queryMutation.isPending
+                    ? 'Sending Query...'
                   : 'Processing...'}
             </h3>
             <p className="text-sm text-neutral-500">
@@ -240,9 +293,55 @@ export default function FacultyDocumentReviewPage() {
                 ? 'Embedding signature and generating updated PDF. This may take a moment.'
                 : rejectMutation.isPending
                   ? 'Processing rejection. Please wait...'
+                  : queryMutation.isPending
+                    ? 'Sending your query to the student head. Please wait...'
                   : 'Please wait...'}
             </p>
            
+          </div>
+        </div>
+      )}
+
+      {showQueryModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-semibold text-amber-600 mb-3">Raise Query</h3>
+            <p className="text-gray-700 mb-4">
+              Send a clarification request to the student head without rejecting this document.
+            </p>
+            <textarea
+              value={queryMessage}
+              onChange={(e) => setQueryMessage(e.target.value)}
+              placeholder="Enter your query..."
+              rows={4}
+              className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none"
+            />
+            <p
+              className={`mt-1 text-xs ${
+                queryCharCount < 10 ? 'text-red-600 font-medium' : 'text-gray-400'
+              }`}
+            >
+              {queryCharCount}/10 characters minimum
+            </p>
+            <div className="flex justify-end gap-3 mt-4">
+              <button
+                onClick={() => {
+                  setShowQueryModal(false);
+                  setQueryMessage('');
+                  setErrorMessage(null);
+                }}
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleRaiseQuery}
+                disabled={queryMutation.isPending || queryCharCount < 10}
+                className="px-4 py-2 bg-amber-500 text-white rounded hover:bg-amber-600 disabled:bg-amber-300"
+              >
+                {queryMutation.isPending ? 'Sending...' : 'Send Query'}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -288,7 +387,13 @@ export default function FacultyDocumentReviewPage() {
               rows={4}
               className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none"
             />
-            <p className="text-xs text-gray-400 mt-1">{feedback.length}/10 characters minimum</p>
+            <p
+              className={`mt-1 text-xs ${
+                feedbackCharCount < 10 ? 'text-red-600 font-medium' : 'text-gray-400'
+              }`}
+            >
+              {feedbackCharCount}/10 characters minimum
+            </p>
             <div className="flex justify-end gap-3 mt-4">
               <button
                 onClick={() => {
@@ -302,7 +407,7 @@ export default function FacultyDocumentReviewPage() {
               </button>
               <button
                 onClick={handleReject}
-                disabled={rejectMutation.isPending || feedback.trim().length < 10}
+                disabled={rejectMutation.isPending || feedbackCharCount < 10}
                 className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 disabled:bg-red-400"
               >
                 {rejectMutation.isPending ? 'Rejecting...' : 'Reject Document'}
@@ -325,6 +430,25 @@ export default function FacultyDocumentReviewPage() {
         <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-start justify-between">
           <p className="text-green-700">{successMessage}</p>
           <button onClick={() => setSuccessMessage(null)} className="text-green-400 hover:text-green-600 ml-4">✕</button>
+        </div>
+      )}
+
+      {hasActiveQuery && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-amber-900 font-semibold">Open query already raised</p>
+              <p className="mt-1 text-sm text-amber-700">
+                {latestActiveQuery.raisedByName} asked for clarification.
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+              Query Open
+            </span>
+          </div>
+          <p className="mt-3 rounded-lg border border-amber-200 bg-white/70 p-3 text-sm text-gray-700">
+            {latestActiveQuery.message}
+          </p>
         </div>
       )}
 
@@ -395,6 +519,24 @@ export default function FacultyDocumentReviewPage() {
             <div className="bg-white p-6 rounded-lg shadow border-2 border-green-200">
               <h2 className="text-xl font-semibold mb-4">Review Actions</h2>
               <div className="space-y-4">
+                {hasActiveQuery && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-amber-900">
+                          Query already sent to student head
+                        </p>
+                        <p className="mt-1 text-sm text-amber-700">
+                          You can continue with approval or rejection after clarification, but a second query cannot be raised right now.
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                        Locked
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {/* Optional feedback for approval */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -409,7 +551,7 @@ export default function FacultyDocumentReviewPage() {
                   />
                 </div>
 
-                <div className="flex gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <button
                     onClick={handleApprove}
                     disabled={approveMutation.isPending}
@@ -437,7 +579,27 @@ export default function FacultyDocumentReviewPage() {
                   >
                     ✕ Reject
                   </button>
+                  <button
+                    onClick={() => {
+                      if (hasActiveQuery) return;
+                      setShowQueryModal(true);
+                      setErrorMessage(null);
+                    }}
+                    disabled={queryMutation.isPending || hasActiveQuery}
+                    className={`flex-1 px-4 py-3 text-white font-medium rounded-lg transition-colors ${
+                      hasActiveQuery
+                        ? 'bg-amber-200 text-amber-700 cursor-not-allowed'
+                        : 'bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300'
+                    }`}
+                  >
+                    {hasActiveQuery ? 'Query Raised' : '? Raise Query'}
+                  </button>
                 </div>
+                {hasActiveQuery && (
+                  <p className="text-xs text-amber-700">
+                    Another query cannot be raised while the current query on this document is still open.
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -523,7 +685,7 @@ export default function FacultyDocumentReviewPage() {
                       ) : null}
                       {step.actedAt && (
                         <p className="text-xs text-gray-400 mt-1">
-                          {new Date(step.actedAt).toLocaleString()}
+                          {formatDateTimeIST(step.actedAt)}
                         </p>
                       )}
                     </div>

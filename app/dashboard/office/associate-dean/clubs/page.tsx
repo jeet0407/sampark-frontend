@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/hooks/useAuth';
 import ClubsTable from '@/app/components/ClubsTable';
+import OfficeBudgetEditLogs from '@/app/components/OfficeBudgetEditLogs';
 
 export default function AssociateDeanClubsPage() {
   const { user, isLoading } = useAuth({
@@ -23,7 +24,10 @@ export default function AssociateDeanClubsPage() {
         <h1 className="text-2xl font-bold text-gray-900">Clubs Overview</h1>
         <p className="text-sm text-gray-500 mt-1">Review clubs information and budget status</p>
       </div>
-      <ClubsTable canEdit={false} />
+      <div className="space-y-6">
+        <ClubsTable editMode="none" />
+        <OfficeBudgetEditLogs />
+      </div>
     </div>
   );
 }

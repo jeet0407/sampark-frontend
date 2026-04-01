@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { type FinancialItem } from '@/lib/pdf';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
@@ -13,6 +14,7 @@ interface Faculty {
   name: string;
   email: string;
   department: string;
+  isOnLeave: boolean;
 }
 
 interface ClubData {
@@ -69,7 +71,7 @@ export default function NewDocumentPage() {
   const editDocumentId = searchParams.get('edit'); // Get document ID from URL if editing
   const fromPreview = searchParams.get('fromPreview') === 'true';
 
-  const { user } = useAuth({ required: true, allowedRoles: ['STUDENT_HEAD'] });
+  useAuth({ required: true, allowedRoles: ['STUDENT_HEAD'] });
 
   // Form data state
   const [formData, setFormData] = useState({
@@ -454,6 +456,12 @@ export default function NewDocumentPage() {
 
   return (
     <div className="max-w-4xl mx-auto p-6 text-black">
+      <Link
+        href="/dashboard/student"
+        className="mb-4 inline-block text-blue-600 hover:text-blue-700"
+      >
+        ← Back to Dashboard
+      </Link>
       <h1 className="text-3xl font-bold mb-6">
         {editDocumentId ? 'Edit Event Document' : 'Create New Event Document'}
       </h1>
@@ -851,6 +859,9 @@ export default function NewDocumentPage() {
         <div className="bg-white p-6 rounded-lg shadow">
           <h2 className="text-xl font-semibold mb-4">Faculty Signatures</h2>
           {errors.faculty && <p className="text-red-500 text-sm mb-3">{errors.faculty}</p>}
+          <p className="mb-4 text-sm text-gray-500">
+            Faculty members who are on leave are shown in the list but cannot be selected.
+          </p>
           
           <div className="space-y-4">
             {selectedFaculties.map((sf, index) => {
@@ -876,11 +887,23 @@ export default function NewDocumentPage() {
                       >
                         <option value="">Select...</option>
                         {availableFaculties.map((faculty) => (
-                          <option key={faculty.id} value={faculty.id}>
-                            {faculty.name} - {faculty.department}
+                          <option
+                            key={faculty.id}
+                            value={faculty.id}
+                            disabled={faculty.isOnLeave}
+                          >
+                            {faculty.name} - {faculty.department}{faculty.isOnLeave ? ' (On Leave)' : ''}
                           </option>
                         ))}
                       </select>
+                      {sf.facultyId && (() => {
+                        const selectedFaculty = faculties.find((faculty) => faculty.id === sf.facultyId);
+                        return selectedFaculty?.isOnLeave ? (
+                          <p className="mt-1 text-xs font-medium text-amber-600">
+                            This faculty is currently on leave.
+                          </p>
+                        ) : null;
+                      })()}
                     </div>
 
                   <div>

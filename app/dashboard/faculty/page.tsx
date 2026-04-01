@@ -187,7 +187,7 @@ export default function FacultyDashboard() {
               }`}>
                 {leaveStatus?.isOnLeave
                   ? 'You are currently marked on leave. Documents that reach you now will be auto-skipped and stamped ON LEAVE in the PDF.'
-                  : 'Use the toggle below when you go on leave and again when you become available. You must finish your current pending documents before going on leave.'}
+                  : 'Use the toggle button when you go on leave and again when you become available. You must finish your current pending documents before going on leave.'}
               </p>
               {leaveError && (
                 <p className="mt-2 text-sm font-medium text-red-600">

@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/hooks/useAuth';
 import DashboardStats from '@/app/components/DashboardStats';
+import ApprovedEventsList from '@/app/components/ApprovedEventsList';
 
 export default function DeanStatsPage() {
   const { user, isLoading } = useAuth({
@@ -23,7 +24,10 @@ export default function DeanStatsPage() {
         <h1 className="text-2xl font-bold text-gray-900">Dashboard Statistics</h1>
         <p className="text-sm text-gray-500 mt-1">Overview of clubs, documents, and budgets</p>
       </div>
-      <DashboardStats />
+      <div className="space-y-6">
+        <DashboardStats />
+        <ApprovedEventsList />
+      </div>
     </div>
   );
 }

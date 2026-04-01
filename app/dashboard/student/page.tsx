@@ -21,6 +21,11 @@ type DashboardStats = {
     sponsor: number;
     allocated: number;
     spent: number;
+    lockedSponsor: number;
+    lockedAllocated: number;
+    sponsorAvailable: number;
+    allocatedRemaining: number;
+    totalAvailable: number;
   };
 };
 
@@ -45,6 +50,15 @@ type Document = {
       role: string;
     } | null;
   }[];
+  activeQueries?: Array<{
+    id: string;
+    message: string;
+    stepOrder: number;
+    stepName: string;
+    raisedByName: string;
+    raisedByRole: string;
+    createdAt: string;
+  }>;
 };
 
 type Profile = {
@@ -229,26 +243,51 @@ export default function StudentDashboard() {
             <div className="h-10 w-32 bg-white/20 rounded mt-2 animate-pulse"></div>
           ) : (
             <p className="text-4xl font-bold mt-2">
-              Rs {((stats?.budget.sponsor || 0) + (stats?.budget.allocated || 0) - (stats?.budget.spent || 0)).toLocaleString()}
+              Rs {(stats?.budget.totalAvailable || 0).toLocaleString('en-IN')}
             </p>
           )}
-          <div className="grid grid-cols-3 gap-4 mt-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-6">
             <div>
               <p className="text-sm opacity-75">Sponsor</p>
               <p className="font-semibold">
-                Rs {(stats?.budget.sponsor || 0).toLocaleString()}
+                Rs {(stats?.budget.sponsor || 0).toLocaleString('en-IN')}
               </p>
+              {/*as sponsor behaves like wallet*/}
+              {/* <p className="text-xs opacity-70 mt-1">
+                Available: Rs {(stats?.budget.sponsorAvailable || 0).toLocaleString('en-IN')}
+              </p> */} 
             </div>
             <div>
               <p className="text-sm opacity-75">Allocated</p>
               <p className="font-semibold">
-                Rs {(stats?.budget.allocated || 0).toLocaleString()}
+                Rs {(stats?.budget.allocated || 0).toLocaleString('en-IN')}
+              </p>
+              <p className="text-xs opacity-70 mt-1">
+                Remaining: Rs {(stats?.budget.allocatedRemaining || 0).toLocaleString('en-IN')}
               </p>
             </div>
             <div>
               <p className="text-sm opacity-75">Spent</p>
               <p className="font-semibold">
-                Rs {(stats?.budget.spent || 0).toLocaleString()}
+                Rs {(stats?.budget.spent || 0).toLocaleString('en-IN')}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm opacity-75">Locked Sponsor</p>
+              <p className="font-semibold">
+                Rs {(stats?.budget.lockedSponsor || 0).toLocaleString('en-IN')}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm opacity-75">Locked Allocated</p>
+              <p className="font-semibold">
+                Rs {(stats?.budget.lockedAllocated || 0).toLocaleString('en-IN')}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm opacity-75">Total Locked</p>
+              <p className="font-semibold">
+                Rs {((stats?.budget.lockedSponsor || 0) + (stats?.budget.lockedAllocated || 0)).toLocaleString('en-IN')}
               </p>
             </div>
           </div>
@@ -339,12 +378,22 @@ export default function StudentDashboard() {
                       <p className="text-sm text-gray-500">
                         Step {doc.currentStep} of {doc.steps.length}
                       </p>
+                      {doc.activeQueries && doc.activeQueries.length > 0 && (
+                        <p className="text-sm text-amber-700 mt-1">
+                          Query raised by {doc.activeQueries[doc.activeQueries.length - 1]?.raisedByName}
+                        </p>
+                      )}
                       <p className="text-xs text-gray-400 mt-1">
                         Created: {new Date(doc.createdAt).toLocaleDateString()}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
                       <StatusBadge status={doc.status} />
+                      {doc.activeQueries && doc.activeQueries.length > 0 && (
+                        <span className="px-3 py-1 text-xs font-medium rounded-full bg-amber-100 text-amber-700">
+                          Query Raised
+                        </span>
+                      )}
                       <Link
                         href={`/dashboard/student/documents/${doc.id}`}
                         className="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors"
@@ -355,6 +404,17 @@ export default function StudentDashboard() {
                   </div>
 
                   {/* Progress Bar */}
+                  {doc.activeQueries && doc.activeQueries.length > 0 && (
+                    <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                      <p className="text-xs font-semibold text-amber-800">
+                        Latest query
+                      </p>
+                      <p className="text-sm text-amber-700 mt-1">
+                        {doc.activeQueries[doc.activeQueries.length - 1]?.message}
+                      </p>
+                    </div>
+                  )}
+
                   {doc.steps.length > 0 && (
                     <div className="mt-3">
                       <div className="flex gap-1">
