@@ -96,6 +96,7 @@ interface Document {
     message: string;
     stepOrder: number;
     stepName: string;
+    raisedByUserId?: string;
     raisedByName: string;
     raisedByRole: string;
     createdAt: string;
@@ -169,26 +170,6 @@ export default function DocumentDetailsPage() {
     onError: (error: Error) => {
       console.error('Error deleting document:', error);
       const msg = error instanceof ApiError ? error.message : 'An unexpected error occurred while deleting the document.';
-      setErrorMessage(msg);
-    },
-  });
-
-  const closeQueryMutation = useMutation({
-    mutationFn: (queryId: string) =>
-      apiFetch(`/student/documents/${documentId}/queries/${queryId}/close`, {
-        method: 'PATCH',
-      }),
-    onSuccess: async () => {
-      setErrorMessage(null);
-      setSuccessMessage('Query marked as solved.');
-      markDashboardForRefresh('/dashboard/student');
-      await queryClient.invalidateQueries({ queryKey: ['student-document', documentId] });
-      await queryClient.invalidateQueries({ queryKey: ['student', 'documents'] });
-      await queryClient.invalidateQueries({ queryKey: ['student', 'stats'] });
-      await documentQuery.refetch();
-    },
-    onError: (error: Error) => {
-      const msg = error instanceof ApiError ? error.message : 'Failed to close query.';
       setErrorMessage(msg);
     },
   });
@@ -418,7 +399,7 @@ export default function DocumentDetailsPage() {
             <div>
               <h2 className="text-base font-semibold text-amber-900">Queries From Authorities</h2>
               <p className="mt-1 text-sm text-amber-700">
-                Contact the representative authority to resolve the query, mark solved once the clarification has been addressed.
+                Contact the representative authority to resolve the query. Only the authority who raised it can mark it solved after reviewing your clarification.
               </p>
             </div>
             <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
@@ -428,24 +409,15 @@ export default function DocumentDetailsPage() {
           <div className="mt-3 space-y-3">
             {document.activeQueries.map((query) => (
               <div key={query.id} className="rounded-lg border border-amber-200 bg-white p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 text-sm text-amber-800">
-                      <span className="font-semibold">{query.raisedByName}</span>
-                      <span>•</span>
-                      <span>{query.stepName}</span>
-                      <span>•</span>
-                      <span>{new Date(query.createdAt).toLocaleString()}</span>
-                    </div>
-                    <p className="mt-2 text-sm text-gray-700">{query.message}</p>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-amber-800">
+                    <span className="font-semibold">{query.raisedByName}</span>
+                    <span>•</span>
+                    <span>{query.stepName}</span>
+                    <span>•</span>
+                    <span>{new Date(query.createdAt).toLocaleString()}</span>
                   </div>
-                  <button
-                    onClick={() => closeQueryMutation.mutate(query.id)}
-                    disabled={closeQueryMutation.isPending}
-                    className="shrink-0 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:bg-blue-300"
-                  >
-                    {closeQueryMutation.isPending ? 'Closing...' : 'Mark Solved'}
-                  </button>
+                  <p className="mt-2 text-sm text-gray-700">{query.message}</p>
                 </div>
               </div>
             ))}

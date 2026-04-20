@@ -30,6 +30,7 @@ interface Document {
     message: string;
     stepOrder: number;
     stepName: string;
+    raisedByUserId?: string;
     raisedByName: string;
     raisedByRole: string;
     createdAt: string;
@@ -250,6 +251,27 @@ export default function OfficeDocumentReview({
     },
   });
 
+  const closeQueryMutation = useMutation({
+    mutationFn: (queryId: string) =>
+      apiFetch(`/office/documents/${documentId}/queries/${queryId}/close`, {
+        method: 'PATCH',
+      }),
+    onSuccess: async () => {
+      setErrorMessage(null);
+      setSuccessMessage('Query marked as solved.');
+      markDashboardForRefresh(dashboardPath);
+      await queryClient.invalidateQueries({ queryKey: ['office-document', documentId] });
+      await queryClient.invalidateQueries({ queryKey: ['office', 'pending'] });
+      await queryClient.invalidateQueries({ queryKey: ['office', 'in-progress'] });
+      await queryClient.invalidateQueries({ queryKey: ['office', 'stats'] });
+      await documentQuery.refetch();
+    },
+    onError: (error: Error) => {
+      const msg = error instanceof ApiError ? error.message : 'Failed to close query.';
+      setErrorMessage(msg);
+    },
+  });
+
   const activePdfUrl = documentQuery.data?.pdfUrl ?? '';
 
   if (activePdfUrl !== trackedPdfUrl) {
@@ -335,8 +357,13 @@ export default function OfficeDocumentReview({
   const canAct = document.myStep?.canAct ?? false;
   const latestActiveQuery = document.activeQueries?.[document.activeQueries.length - 1] ?? null;
   const hasActiveQuery = !!latestActiveQuery;
+  const canManageQuery = (query: NonNullable<Document['activeQueries']>[number]) =>
+    query.raisedByUserId === user?.id ||
+    (!query.raisedByUserId &&
+      query.raisedByRole === user?.role &&
+      query.stepOrder === document.myStep?.stepOrder);
   const isProcessing =
-    approveMutation.isPending || rejectMutation.isPending || queryMutation.isPending;
+    approveMutation.isPending || rejectMutation.isPending || queryMutation.isPending || closeQueryMutation.isPending;
 
   return (
     <div className="max-w-6xl mx-auto p-6 text-black">
@@ -520,6 +547,17 @@ export default function OfficeDocumentReview({
           <p className="mt-3 rounded-lg border border-amber-200 bg-white/70 p-3 text-sm text-gray-700">
             {latestActiveQuery.message}
           </p>
+          {canManageQuery(latestActiveQuery) && (
+            <div className="mt-3 flex justify-end">
+              <button
+                onClick={() => closeQueryMutation.mutate(latestActiveQuery.id)}
+                disabled={closeQueryMutation.isPending}
+                className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:bg-blue-300"
+              >
+                {closeQueryMutation.isPending ? 'Closing...' : 'Mark Solved'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

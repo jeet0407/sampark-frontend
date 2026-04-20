@@ -34,7 +34,6 @@ const ITEMS_PER_PAGE = 10;
 
 const money = (value: number) => `Rs ${value.toLocaleString('en-IN')}`;
 const pageNumbers = (currentPage: number, totalPages: number) => {
-  const pages: (number | string)[] = [];
   if (totalPages <= 5) return Array.from({ length: totalPages }, (_, i) => i + 1);
   if (currentPage <= 3) return [1, 2, 3, 4, '...', totalPages];
   if (currentPage >= totalPages - 2) return [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
@@ -67,16 +66,22 @@ export default function ClubsTable({ editMode = 'none' }: ClubsTableProps) {
   });
 
   const updateBudgetMutation = useMutation({
-    mutationFn: async (payload: ConfirmData) =>
-      apiFetch<{ message: string }>(`/office/clubs/${payload.clubId}/budget`, {
+    mutationFn: async (payload: ConfirmData) => {
+      const body = isDeanEditor
+        ? {
+            allocatedBudget: payload.allocatedBudget,
+          }
+        : {
+            sponsorBudget: payload.sponsorBudget,
+            allocatedSpent: payload.allocatedSpent,
+            remark: payload.remark,
+          };
+
+      return apiFetch<{ message: string }>(`/office/clubs/${payload.clubId}/budget`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          sponsorBudget: payload.sponsorBudget,
-          allocatedBudget: payload.allocatedBudget,
-          allocatedSpent: payload.allocatedSpent,
-          remark: payload.remark,
-        }),
-      }),
+        body: JSON.stringify(body),
+      });
+    },
     onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ['office', 'clubs'] });
       queryClient.invalidateQueries({ queryKey: ['office', 'club-budget-audits'] });
@@ -152,7 +157,7 @@ export default function ClubsTable({ editMode = 'none' }: ClubsTableProps) {
       clubId: editingClub.id,
       clubName: editingClub.name,
       sponsorBudget: isDeanEditor ? Number(editingClub.sponsorBudget) : sponsorBudget,
-      allocatedBudget: Number(editingClub.allocatedBudget),
+      allocatedBudget: isDeanEditor ? allocatedBudget : Number(editingClub.allocatedBudget),
       allocatedSpent,
       remark: '',
       willResetSpent: isDeanEditor && Number(editingClub.allocatedBudget) !== allocatedBudget && Number(editingClub.allocatedSpent) > 0,

@@ -50,6 +50,15 @@ const navItems = [
     ),
   },
   {
+    label: 'In Progress',
+    path: '/in-progress',
+    icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+      </svg>
+    ),
+  },
+  {
     label: 'Profile',
     path: '/profile',
     icon: (

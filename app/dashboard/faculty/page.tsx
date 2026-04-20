@@ -331,7 +331,7 @@ export default function FacultyDashboard() {
         </div>
 
         {/* Quick Links */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
           <Link
             href="/dashboard/faculty/history"
             className="group flex items-center gap-4 p-5 bg-white rounded-xl border border-neutral-200 hover:border-black transition-all"
@@ -343,6 +343,21 @@ export default function FacultyDashboard() {
               <h3 className="font-semibold text-black">Document History</h3>
               <p className="text-sm text-neutral-500">
                 View documents you&apos;ve reviewed
+              </p>
+            </div>
+            <svg className="ml-auto w-5 h-5 text-neutral-300 group-hover:text-black transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
+          </Link>
+          <Link
+            href="/dashboard/faculty/in-progress"
+            className="group flex items-center gap-4 p-5 bg-white rounded-xl border border-neutral-200 hover:border-black transition-all"
+          >
+            <span className="flex items-center justify-center w-10 h-10 rounded-full bg-neutral-100 group-hover:bg-black group-hover:text-white transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" /></svg>
+            </span>
+            <div>
+              <h3 className="font-semibold text-black">In Progress</h3>
+              <p className="text-sm text-neutral-500">
+                View documents you approved that are still moving ahead
               </p>
             </div>
             <svg className="ml-auto w-5 h-5 text-neutral-300 group-hover:text-black transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
